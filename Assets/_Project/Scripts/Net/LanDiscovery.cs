@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Reflection;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
@@ -41,7 +42,7 @@ public class LanDiscovery : MonoBehaviour
     private float nextBeacon;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-    private AndroidJavaObject multicastLock;
+    private object multicastLock; // AndroidJavaObject; вызовы через JniCall, модуль JNI компилятор не видит
 #endif
 
     public bool IsListening => listener != null;
@@ -165,12 +166,24 @@ public class LanDiscovery : MonoBehaviour
 #if UNITY_ANDROID && !UNITY_EDITOR
         try
         {
-            using var activity = new AndroidJavaClass("com.unity3d.player.UnityPlayer").GetStatic<AndroidJavaObject>("currentActivity");
-            using var context = activity.Call<AndroidJavaObject>("getApplicationContext");
-            using var wifi = context.Call<AndroidJavaObject>("getSystemService", "wifi");
-            multicastLock = wifi.Call<AndroidJavaObject>("createMulticastLock", "reprorayale");
-            multicastLock.Call("setReferenceCounted", false);
-            multicastLock.Call("acquire");
+            Type classType = Type.GetType("UnityEngine.AndroidJavaClass, UnityEngine.AndroidJNIModule");
+            Type objectType = Type.GetType("UnityEngine.AndroidJavaObject, UnityEngine.AndroidJNIModule");
+            if (classType == null || objectType == null)
+            {
+                Debug.LogWarning("MulticastLock: модуль JNI недоступен");
+                return;
+            }
+            object player = Activator.CreateInstance(classType, "com.unity3d.player.UnityPlayer");
+            object activity = JniCall.Static(player, "currentActivity", objectType);
+            object context = JniCall.Call(activity, "getApplicationContext", objectType);
+            object wifi = JniCall.Call(context, "getSystemService", objectType, "wifi");
+            multicastLock = JniCall.Call(wifi, "createMulticastLock", objectType, "reprorayale");
+            JniCall.Void(multicastLock, "setReferenceCounted", false);
+            JniCall.Void(multicastLock, "acquire");
+            (wifi as IDisposable)?.Dispose();
+            (context as IDisposable)?.Dispose();
+            (activity as IDisposable)?.Dispose();
+            (player as IDisposable)?.Dispose();
         }
         catch (Exception e) { Debug.LogWarning("MulticastLock: " + e.Message); }
 #endif
@@ -181,11 +194,51 @@ public class LanDiscovery : MonoBehaviour
 #if UNITY_ANDROID && !UNITY_EDITOR
         try
         {
-            if (multicastLock != null && multicastLock.Call<bool>("isHeld")) multicastLock.Call("release");
-            multicastLock?.Dispose();
-            multicastLock = null;
+            if (multicastLock != null)
+            {
+                if ((bool)JniCall.Call(multicastLock, "isHeld", typeof(bool))) JniCall.Void(multicastLock, "release");
+                (multicastLock as IDisposable)?.Dispose();
+            }
         }
         catch (Exception) { }
+        multicastLock = null;
 #endif
     }
 }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+/// Вызовы AndroidJavaObject и AndroidJavaClass через рефлексию: тип лежит в модуле JNI,
+/// который компилятор при сборке скриптов не видит (CS1069).
+static class JniCall
+{
+    public static object Call(object target, string method, Type returnType, params object[] args)
+    {
+        MethodInfo generic = FindMethod(target.GetType(), "Call", 2, true);
+        return generic.MakeGenericMethod(returnType).Invoke(target, new object[] { method, args });
+    }
+
+    public static object Static(object target, string field, Type returnType)
+    {
+        MethodInfo generic = FindMethod(target.GetType(), "GetStatic", 1, true);
+        return generic.MakeGenericMethod(returnType).Invoke(target, new object[] { field });
+    }
+
+    public static void Void(object target, string method, params object[] args)
+    {
+        MethodInfo plain = FindMethod(target.GetType(), "Call", 2, false);
+        plain.Invoke(target, new object[] { method, args });
+    }
+
+    private static MethodInfo FindMethod(Type type, string name, int paramCount, bool generic)
+    {
+        foreach (MethodInfo m in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (m.Name != name || m.IsGenericMethodDefinition != generic) continue;
+            if (m.GetParameters().Length != paramCount) continue;
+            if (!generic && m.ReturnType != typeof(void)) continue;
+            return m;
+        }
+        throw new MissingMethodException(type.FullName, name);
+    }
+}
+#endif
