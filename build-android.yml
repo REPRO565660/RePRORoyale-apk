@@ -1,0 +1,61 @@
+name: Сборка APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Освободить место на диске
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: true
+
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Кэш папки Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Собрать APK в Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildMethod: ReproBuild.BuildApk
+          androidExportType: androidPackage
+          allowDirtyBuild: true
+
+      - name: Проверить APK
+        if: always()
+        run: |
+          find build -name "*.apk" -exec ls -lh {} \; 2>/dev/null || echo "APK не найден"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f 2>/dev/null | sort | tail -n 1)
+          APK=$(find build -name "*.apk" 2>/dev/null | head -n 1)
+          if [ -n "$AAPT" ] && [ -n "$APK" ]; then "$AAPT" dump badging "$APK" | head -n 8; fi
+
+      - name: Загрузить APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RePRORoyale-apk
+          path: build/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
