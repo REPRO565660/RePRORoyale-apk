@@ -12,7 +12,8 @@
     <!-- Нужен для поиска матчей (MulticastLock в LanDiscovery.cs) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
-    <application android:label="RePRO Royale" android:usesCleartextTraffic="true">
+    <!-- android:label не задаём: имя берётся из Product Name, иначе Gradle падает на конфликте слияния манифестов -->
+    <application android:usesCleartextTraffic="true">
         <activity android:name="com.unity3d.player.UnityPlayerActivity"
             android:configChanges="fontScale|keyboard|keyboardHidden|locale|layoutDirection|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|touchscreen"
             android:hardwareAccelerated="true"
