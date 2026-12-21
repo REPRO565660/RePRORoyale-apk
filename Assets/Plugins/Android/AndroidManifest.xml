@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключается в Player Settings > Publishing Settings > Custom Main Manifest.
+     package должен совпадать с Bundle Identifier (Player Settings > Other Settings). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.repro.royale"
+    android:installLocation="auto">
+
+    <!-- Игра по Wi-Fi без интернета -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Нужен для поиска матчей (MulticastLock в LanDiscovery.cs) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <application android:label="RePRO Royale" android:usesCleartextTraffic="true">
+        <activity android:name="com.unity3d.player.UnityPlayerActivity"
+            android:configChanges="fontScale|keyboard|keyboardHidden|locale|layoutDirection|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|touchscreen"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="sensorLandscape"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+        </activity>
+    </application>
+</manifest>

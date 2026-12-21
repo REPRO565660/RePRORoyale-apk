@@ -1,0 +1,47 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// Главное меню RePRO Royale: играть, чувствительность, About.
+public class MainMenu : MonoBehaviour
+{
+    private const string MatchScene = "Island_Map01";
+
+    [SerializeField] private Slider sensitivity;
+    [SerializeField] private GameObject aboutPanel;
+    [SerializeField] private TMP_Text aboutText;
+
+    private void Start()
+    {
+        if (sensitivity != null)
+        {
+            sensitivity.minValue = 0.3f;
+            sensitivity.maxValue = 2f;
+            sensitivity.value = GameSettings.Sensitivity;
+            sensitivity.onValueChanged.AddListener(v => GameSettings.Sensitivity = v);
+        }
+        if (aboutPanel != null) aboutPanel.SetActive(false);
+        if (aboutText != null)
+            aboutText.text = "RePRO Royale\nВерсия 0.1 (прототип)\nРазработчик: RePRO Labs\nАвтор: REPRO5656\n© 2026";
+    }
+
+    public void Play()
+    {
+        GameSettings.Save();
+        SceneManager.LoadScene(MatchScene);
+    }
+
+    /// Кнопка «Игра по Wi-Fi» (OnClick)
+    public void OpenLan() => NetRoot.OpenLobby();
+
+    public void OpenAbout() { if (aboutPanel != null) aboutPanel.SetActive(true); }
+
+    public void CloseAbout() { if (aboutPanel != null) aboutPanel.SetActive(false); }
+
+    public void Quit()
+    {
+        GameSettings.Save();
+        Application.Quit();
+    }
+}
