@@ -114,7 +114,7 @@ public static class ReproBuild
     {
         if (AssetDatabase.IsValidFolder("Assets/TextMesh Pro")) return;
 
-        PackageInfo info = PackageInfo.FindForPackageName("com.unity.textmeshpro");
+        UnityEditor.PackageManager.PackageInfo info = UnityEditor.PackageManager.PackageInfo.FindForPackageName("com.unity.textmeshpro");
         if (info != null && !string.IsNullOrEmpty(info.resolvedPath))
         {
             string[] found = Directory.GetFiles(info.resolvedPath, "TMP Essential Resources.unitypackage", SearchOption.AllDirectories);
