@@ -39,16 +39,19 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
+      - name: Скачать game-ci CLI
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/game-ci.tar.gz" https://github.com/game-ci/cli/releases/latest/download/game-ci-linux-x64.tar.gz
+          mkdir -p "$RUNNER_TEMP/game-ci"
+          tar xzf "$RUNNER_TEMP/game-ci.tar.gz" -C "$RUNNER_TEMP/game-ci"
+          chmod +x "$RUNNER_TEMP/game-ci/game-ci"
+
       - name: Собрать APK в Unity
-        uses: game-ci/unity-builder@v4
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: Android
-          buildMethod: ReproBuild.BuildApk
-          androidExportType: androidPackage
-          allowDirtyBuild: true
+        run: |
+          "$RUNNER_TEMP/game-ci/game-ci" build . --targetPlatform Android --buildMethod ReproBuild.BuildApk --allowDirtyBuild true --skipActivation true
 
       - name: Проверить APK
         if: always()
