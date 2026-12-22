@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RePRO Desktop</string>
+    <string name="remote_about">Позволяет нажимать, прокручивать и печатать в приложениях на телевизоре, когда телефон работает как тачпад. Данные никуда не отправляются.</string>
+    <style name="Desk" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">#14307A</item></style>
+    <style name="Clear" parent="android:Theme.Translucent.NoTitleBar" />
+</resources>

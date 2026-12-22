@@ -1,0 +1,53 @@
+name: Сборка RePRO Desktop
+
+on:
+  push:
+    paths: ['desktop-launcher/**', '.github/workflows/build-desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK рабочего стола
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop-launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      # Ключ подписи хранится в кэше, чтобы новая версия ставилась поверх старой.
+      # Репозиторий открытый, поэтому сам ключ в него не кладём.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: repro-desktop-debug-key-v1
+      - name: Тесты, проверка кода и сборка
+        run: gradle --no-daemon --continue -Dshots="$RUNNER_TEMP/shots" testDebugUnitTest lintDebug assembleDebug
+      - name: Проверить подпись
+        run: |
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$SIGNER" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/RePRO-Desktop.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RePRO-Desktop-apk
+          path: ${{ runner.temp }}/RePRO-Desktop.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Снимки экранов из тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RePRO-Desktop-screens
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
