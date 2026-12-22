@@ -46,7 +46,9 @@ public static class ReproBuild
                 scenes = new[] { MenuScene, LobbyScene, MatchScene },
                 locationPathName = apkPath,
                 target = BuildTarget.Android,
-                options = BuildOptions.None,
+                // Development: Gradle собирает debug-вариант и подписывает APK автоматически.
+                // Release без своего keystore выходит неподписанным и на телефон не ставится.
+                options = BuildOptions.Development,
             });
 
             BuildSummary summary = report.summary;
