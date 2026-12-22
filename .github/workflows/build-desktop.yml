@@ -13,6 +13,8 @@ jobs:
     name: APK рабочего стола
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ANDROID_USER_HOME: /home/runner/.android
     defaults:
       run:
         working-directory: desktop-launcher
