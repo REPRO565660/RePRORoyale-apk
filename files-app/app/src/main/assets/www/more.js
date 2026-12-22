@@ -159,9 +159,10 @@ async function netTry(id, f) {
   }
 }
 function netSendBar(el, on, fn) {
-  if (!S.netSend) return '';
-  el.innerHTML = `<div class="sec" style="justify-content:center;padding:8px 22px 6px">${t('netSending', { n: S.netSend.length })}</div><div class="btns2"><button class="btn gray" data-s="0">${t('cancel')}</button>${on ? `<button class="btn" data-s="1">${t('netHere')}</button>` : ''}</div>`;
-  el.onclick = e => { const a = e.target.closest('[data-s]')?.dataset.s; if (a === '0') { S.netSend = null; el.innerHTML = ''; } if (a === '1') fn(); };
+  if (!S.netSend && !S.netPick) return '';
+  const pk = S.netPick;
+  el.innerHTML = `<div class="sec" style="justify-content:center;padding:8px 22px 6px">${pk ? pk.text : t('netSending', { n: S.netSend.length })}</div><div class="btns2"><button class="btn gray" data-s="0">${t('cancel')}</button>${on ? `<button class="btn" data-s="1">${t(pk ? 'bkHere' : 'netHere')}</button>` : ''}</div>`;
+  el.onclick = e => { const a = e.target.closest('[data-s]')?.dataset.s; if (a === '0') { S.netSend = S.netPick = null; el.innerHTML = ''; } if (a === '1') fn(); };
 }
 function openNet() {
   const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2>${t('net')}</h2><button class="ib" data-a="find" aria-label="${t('netFind')}">${ic('search')}</button><button class="ib" data-a="add" aria-label="${t('netAdd')}">${ic('plus')}</button></div><div class="scroll"></div><div class="nsb"></div>`);
@@ -179,7 +180,7 @@ function openNet() {
     else if (ed != null) menu([{ t: t('edit'), icon: 'edit', fn: () => netForm(l[ed], pg.reload) }, { t: t('netDel'), icon: 'trash', red: true, fn: async () => { if (await confirmBox(t('netDel') + '?', l[ed].name + '\n' + t('netDelText'), t('del'), true)) { call('netRemove', { id: l[ed].id }); pg.reload(); } } }], l[ed].name);
     else if (i != null) browseNet(l[i]);
   };
-  const bk = pg.onClose; pg.onClose = () => { S.netSend = null; bk && bk(); };
+  const bk = pg.onClose; pg.onClose = () => { S.netSend = S.netPick = null; bk && bk(); };
 }
 async function netFind(done) {
   let r; try { r = await runTask(t('netFinding'), 'netFind'); } catch (e) { return toast(errMsg(e)); }
@@ -233,6 +234,7 @@ function browseNet(c) {
     let acc = ''; const parts = path.split('/').filter(Boolean);
     pg.el.querySelector('.crumbs').innerHTML = `<button data-p="/">${esc(c.host)}</button>` + parts.map(x => { acc += '/' + x; return `<span class="sep">›</span><button data-p="${esc(acc)}">${esc(x)}</button>`; }).join(''); pg.el.querySelector('.crumbs').scrollLeft = 99999;
     netSendBar(pg.el.querySelector('.nsb'), !shares() && path, async () => {
+      if (S.netPick) { const pk = S.netPick; popPage(); popPage(); return pk.ok(c, path); }
       const ps = S.netSend; S.netSend = null; pg.el.querySelector('.nsb').innerHTML = '';
       try { const n = await runTask(t('netUp'), 'netPut', { id: c.id, ps, dst: path }); toast(t('netSent', { n })); } catch (e) { toast(errMsg(e)); }
       go(path);
@@ -293,4 +295,74 @@ function openStyles(after) {
     applyTheme(); const y = pg.el.querySelector('.scroll').scrollTop; draw(); pg.el.querySelector('.scroll').scrollTop = y; after && after();
   };
   pg.onClose = () => setTimeout(() => { if (!pages.length) ({ recent: renderRecent, storage: renderStorage, tools: renderTools, files: renderFiles, clean: renderClean })[S.tab](); }, 0);
+}
+
+/* ===================== Умные папки ===================== */
+const smarts = () => store.get('smart', [{ id: 'a', key: 'smPdf', kinds: ['pdf'], days: 7, min: 0, text: '' }, { id: 'b', key: 'smVideo', kinds: ['video'], days: 0, min: 100, text: '' }, { id: 'c', key: 'smShots', kinds: ['image'], days: 0, min: 0, text: 'screenshot' }]);
+const smartName = r => r.key ? t(r.key) : r.name;
+const SM_K = ['image', 'video', 'audio', 'doc', 'pdf', 'archive', 'apk'], SM_D = [0, 1, 7, 30, 365], SM_S = [0, 10, 100, 1000];
+function drawSmart() {
+  const el = $('#smart'); if (!el) return; const l = smarts();
+  el.innerHTML = `<div class="sec">${t('smart')}</div><div class="lchips">${l.map((r, i) => `<button data-i="${i}">${ic('smart')}${esc(smartName(r))}</button>`).join('')}<button data-i="+" aria-label="${t('smNew')}">${ic('plus')}</button></div>`;
+  el.onclick = e => { const i = e.target.closest('[data-i]')?.dataset.i; if (i === '+') smartForm(); else if (i) openCategory('smart', l[i]); };
+}
+/** Имя из условий, если своё не введено. */
+function smartAuto(r) { return [r.kinds.map(k => k === 'pdf' ? 'PDF' : t(k)).join(', ') || t('files'), r.min ? '> ' + smSize(r.min) : '', r.days ? t('smD' + r.days).toLowerCase() : '', r.text ? '«' + r.text + '»' : ''].filter(Boolean).join(' · '); }
+const smSize = m => m >= 1000 ? m / 1000 + ' ГБ' : m + ' МБ';
+function smartForm(old) {
+  const r = old ? JSON.parse(JSON.stringify(old)) : { id: String(Date.now()), kinds: [], days: 7, min: 0, text: '', name: '' };
+  const s = sheet(`<h3>${t(old ? 'smEdit' : 'smNew')}</h3><div class="nform"><div class="field"><label>${t('type')}</label><div class="pills" data-g="kinds"></div></div><div class="field"><label>${t('smWhen')}</label><div class="pills" data-g="days"></div></div><div class="field"><label>${t('size')}</label><div class="pills" data-g="min"></div></div>
+    <div class="field"><label>${t('smText')}</label><input class="inp" data-f="text" value="${esc(r.text)}"></div><div class="field"><label>${t('name')}</label><input class="inp" data-f="name" value="${esc(old ? smartName(r) : '')}"></div></div>
+    <div class="btns">${old ? `<button class="btn gray" data-a="del">${t('del')}</button>` : `<button class="btn gray" data-a="0">${t('cancel')}</button>`}<button class="btn" data-a="1">${t('save')}</button></div>`);
+  const pill = (v, l, on) => `<button data-v="${v}" class="${on ? 'on' : ''}">${l}</button>`, g = k => s.el.querySelector(`[data-g=${k}]`);
+  const draw = () => {
+    g('kinds').innerHTML = pill('', t('all'), !r.kinds.length) + SM_K.map(k => pill(k, k === 'pdf' ? 'PDF' : t(k), r.kinds.includes(k))).join('');
+    g('days').innerHTML = SM_D.map(d => pill(d, t('smD' + d), r.days === d)).join(''); g('min').innerHTML = SM_S.map(m => pill(m, m ? t('smFrom') + ' ' + smSize(m) : t('smAny'), r.min === m)).join('');
+    s.el.querySelector('[data-f=name]').placeholder = smartAuto(r);
+  };
+  draw(); s.el.oninput = e => { if (e.target.dataset.f === 'text') { r.text = e.target.value.trim(); draw(); } };
+  const done = l => { store.set('smart', l); s.close(); if (old) popPage(); drawSmart(); };
+  s.el.onclick = async e => {
+    const v = e.target.closest('[data-v]'), a = e.target.closest('[data-a]')?.dataset.a;
+    if (v) { const k = v.closest('[data-g]').dataset.g, x = v.dataset.v; if (k !== 'kinds') r[k] = +x; else r.kinds = !x ? [] : r.kinds.includes(x) ? r.kinds.filter(y => y !== x) : [...r.kinds, x]; draw(); }
+    if (a === '0') s.close();
+    if (a === 'del') { s.close(); if (await confirmBox(t('smDel'), t('smDelText'), t('del'), true)) done(smarts().filter(x => x.id !== r.id)); }
+    if (a !== '1') return;
+    const n = s.el.querySelector('[data-f=name]').value.trim(); if (!(r.key && n === t(r.key))) { delete r.key; r.name = n || smartAuto(r); }
+    const l = smarts(), i = l.findIndex(x => x.id === r.id); if (i < 0) l.push(r); else l[i] = r; done(l); openCategory('smart', r);
+  };
+}
+
+/* ===================== Автокопирование фото ===================== */
+function openBackup() {
+  const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2>${t('bk')}</h2></div><div class="scroll"></div>`);
+  let st, key = '';
+  const srvOf = c => { try { return call('netAll').find(x => x.id === c.id); } catch (e) { } };
+  const save = d => { try { call('backupSave', { ...st.cfg, ...d }); } catch (e) { toast(errMsg(e)); } draw(); };
+  const pickSrv = () => new Promise(res => { S.netPick = { text: t('bkPick'), ok: (c, path) => res({ id: c.id, dir: path }) }; openNet(); const n = pages[pages.length - 1], k = n.onClose; n.onClose = () => { k && k(); setTimeout(() => res(null), 0); }; });
+  const setSrv = async on => {
+    const d = await pickSrv(); if (!d) return;
+    const fresh = d.id !== st.cfg.id || d.dir !== st.cfg.dir;
+    if (fresh) { const m = await menu([{ t: t('bkAll'), icon: 'image', since: 0 }, { t: t('bkNew'), icon: 'clock', since: Date.now() }], t('bkWhat')); if (!m) return; d.since = m.since; }
+    save({ ...d, on: on || st.cfg.on });
+  };
+  function draw() {
+    if (!pg.el.isConnected) return; try { st = call('backup'); } catch (e) { return; }
+    const c = st.cfg, s = srvOf(c), r = st.run, l = st.last, h = JSON.stringify([st, s, S.lang]); if (h === key) return; key = h;
+    const val = x => `<span class="val">${x}</span>`;
+    const info = r ? `<b>${t('bkRun')} ${r.n ? r.i + ' ' + t('of') + ' ' + r.n : ''}</b><small>${esc(r.name)}</small><div class="prog ${r.n ? '' : 'ind'}"><i style="width:${r.n ? r.i / r.n * 100 : 0}%"></i></div>`
+      : `<b>${t('bkTotal', { n: st.total })}</b><small>${!l ? t('bkNever') : fmtDate(l.time) + ' · ' + (l.err && l.err !== 'cancelled' ? esc(errMsg(new Error(l.err))) : l.err ? t('bkPaused') : t('bkDone', { n: l.done }))}${l && l.failed ? ' · ' + t('bkFail', { n: l.failed }) : ''}</small>`;
+    pg.el.querySelector('.scroll').innerHTML = `<div class="card">${optHtml('on', 'cloud', '#FFB020', t('bkOn'), swHtml(c.on && s), t('bkOnSub'))}${optHtml('srv', 'pc', '#2F7BF6', t('bkTo'), '', s ? esc(s.name + (c.dir === '/' ? '' : ' ' + c.dir)) : t('bkNo'))}</div>
+      ${s ? `<div class="card bkst">${info}<button class="btn ${r ? 'gray' : ''}" data-a="${r ? 'stop' : 'now'}">${t(r ? 'stop' : 'bkNow')}</button></div>
+      <div class="card">${optHtml('src', 'image', '#2FC46B', t('bkSrc'), val(t('bk_' + c.src)))}${optHtml('video', 'video', '#FF5A5F', t('bkVideo'), swHtml(c.video))}${optHtml('charge', 'bolt', '#A35BFF', t('bkCharge'), swHtml(c.charge))}</div>` : ''}
+      <div class="hint">${t('bkHint')}${s && s.type === 'ftp' ? '<br><br><b>' + t('bkFtp') + '</b>' : ''}</div>`;
+  }
+  draw(); pg.reload = draw; const iv = setInterval(draw, 1000); pg.onClose = () => clearInterval(iv);
+  pg.el.onclick = e => {
+    const a = e.target.closest('[data-a]')?.dataset.a, c = st.cfg; if (!a) return;
+    if (a === 'back') popPage(); if (a === 'srv') setSrv(false); if (a === 'on') { if (!srvOf(c)) setSrv(true); else save({ on: !c.on }); }
+    if (a === 'video' || a === 'charge') save({ [a]: !c[a] });
+    if (a === 'src') menu(['camera', 'shots', 'all'].map(k => ({ t: t('bk_' + k), v: c.src === k ? '✓' : '', fn: () => save({ src: k }) })), t('bkSrc'));
+    if (a === 'now') { call('backupNow'); setTimeout(draw, 300); } if (a === 'stop') { call('backupStop'); setTimeout(draw, 300); }
+  };
 }

@@ -16,8 +16,8 @@ android {
         applicationId 'tj.files.app2'
         minSdk 30
         targetSdk 35
-        versionCode 22
-        versionName '2.2'
+        versionCode 23
+        versionName '2.3'
     }
     signingConfigs {
         if (ksFile.exists()) release {

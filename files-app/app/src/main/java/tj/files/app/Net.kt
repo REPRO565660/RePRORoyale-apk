@@ -326,9 +326,11 @@ object Net {
         items.size
     }
 
+    internal fun remote(id: String) = open(conn(id))
+
     class NetFile(val path: String, val dir: Boolean, val size: Long)
 
-    private fun local(n: String) = n.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_").let { if (it == "." || it == "..") "_" else it }
+    internal fun local(n: String) = n.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_").let { if (it == "." || it == "..") "_" else it }
 
     /** Скачать на телефон. Возвращает созданные файлы и папки. */
     fun get(id: String, items: List<NetFile>, dst: File, progress: Progress, stop: () -> Boolean): List<File> = open(conn(id)).use { r -> get(r, items, dst, progress, stop) }

@@ -73,14 +73,14 @@ object Fs {
         else -> "1=1" to emptyArray()
     }
 
-    private fun media(c: Context, where: String, args: Array<String>, limit: Int): JSONArray {
+    private fun media(c: Context, where: String, args: Array<String>, limit: Int, ok: (File) -> Boolean = { true }): JSONArray {
         val out = JSONArray()
         c.contentResolver.query(FILES, arrayOf("_data", "_size", "date_modified"), where, args, "date_modified DESC")?.use {
             while (it.moveToNext() && out.length() < limit) {
                 val p = it.getString(0) ?: continue
                 val f = File(p)
                 // База MediaStore может отставать, поэтому удалённые файлы пропускаем.
-                if (f.isFile) out.put(JSONObject().put("n", f.name).put("p", p).put("d", false).put("s", it.getLong(1)).put("m", it.getLong(2) * 1000))
+                if (ok(f) && f.isFile) out.put(JSONObject().put("n", f.name).put("p", p).put("d", false).put("s", it.getLong(1)).put("m", it.getLong(2) * 1000))
             }
         }
         return out
@@ -89,6 +89,30 @@ object Fs {
     fun category(c: Context, cat: String): JSONArray {
         val (w, a) = selection(cat)
         return media(c, "($w) AND _size>0 AND _data NOT LIKE ?", a + "%/.FMTrash/%", 3000)
+    }
+
+    /** Умная папка: файлы со всего телефона по правилу (тип, возраст, размер, слово в имени или папке). */
+    fun smart(c: Context, o: JSONObject, now: Long = System.currentTimeMillis()): JSONArray {
+        val w = ArrayList<String>()
+        val a = ArrayList<String>()
+        val kinds = o.optJSONArray("kinds")?.let { k -> (0 until k.length()).map { k.getString(it) } }.orEmpty()
+        if (kinds.isNotEmpty()) w += kinds.joinToString(" OR ", "(", ")") { k -> val (s, x) = if (k == "pdf") byExt(listOf("pdf")) else selection(k); a += x; "($s)" }
+        val days = o.optInt("days")
+        if (days > 0) { w += "date_modified>?"; a += (now / 1000 - days * 86400L).toString() }
+        w += "_size>?"
+        a += (o.optLong("min") shl 20).toString()
+        // Русские буквы без учёта регистра база не ищет, поэтому слово проверяем сами.
+        val text = o.optString("text").trim().lowercase()
+        return media(c, w.joinToString(" AND ") + " AND _data NOT LIKE ?", (a + "%/.FMTrash/%").toTypedArray(), 3000) { text.isEmpty() || text in it.path.removePrefix(ROOT.path).lowercase() }
+    }
+
+    /** Фото для автокопирования, старые первыми. src: camera — камера, shots — ещё и снимки экрана, all — все. */
+    fun photos(c: Context, src: String, video: Boolean, since: Long): List<File> {
+        val l = media(c, "media_type IN (1${if (video) ",3" else ""}) AND _size>0 AND date_modified>=? AND _data NOT LIKE ?", arrayOf((since / 1000).toString(), "%/.FMTrash/%"), Int.MAX_VALUE) { f ->
+            val shot = "screenshot" in f.path.lowercase()
+            when (src) { "all" -> true; "shots" -> shot || "/DCIM/" in f.path; else -> !shot && "/DCIM/" in f.path }
+        }
+        return (l.length() - 1 downTo 0).map { File(l.getJSONObject(it).getString("p")) }
     }
 
     fun recent(c: Context): JSONArray =

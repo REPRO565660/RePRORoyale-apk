@@ -54,6 +54,8 @@ const vibrate = () => { try { call('vibrate'); } catch (e) { } };
 /* ===================== Иконки ===================== */
 const P = {
   pause: 'M8 5v14M16 5v14', next: 'M6 5l9 7-9 7zM18 5v14', prev: 'M18 5l-9 7 9 7zM6 5v14', shuffle: 'M3 7h4l10 10h4M18 14l3 3-3 3M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3', repeat: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
+  cloud: 'M7 18a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 10.500a3.800 3.800 0 0 1-.5 7.500M12 20v-8M9 15l3-3 3 3', smart: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.500l.9 2 2.100.9-2.100.9-.9 2-.9-2-2.100-.9 2.100-.9z',
+  bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   pc: 'M4 5h16v11H4zM9 20h6M12 16v4', sortf: 'M3 6h6l2 2h4M3 6v12h7M14 13h7M14 17h7M14 21h7',
   clock: 'M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16zM12 8v4l3 2', gear: 'M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2', star: 'M12 4l2.5 5.1 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z', palette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-.6-1.300 .2-2.500 1.700-2.500H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM7.500 11v.01M10 7.500v.01M14.500 7.500v.01', play: 'M7 4l13 8-13 8z', app: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM16 13v6M13 16h6',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -444,12 +446,12 @@ function loadRecent() { return task('recent').then(r => { recentItems = r; if (S
 /* ===================== Память ===================== */
 function renderStorage() {
   const el = $('#tab-storage');
-  el.innerHTML = head(t('storage')) + `<div class="card stor" id="stor"></div><div id="favs"></div><div id="labels"></div>
+  el.innerHTML = head(t('storage')) + `<div class="card stor" id="stor"></div><div id="favs"></div><div id="smart"></div><div id="labels"></div>
   <div class="sec">${t('categories')}</div>
   <div class="tiles">${['image', 'video', 'audio', 'doc', 'download', 'telegram', 'apk', 'archive'].map(k => `<button class="tile" data-c="${k}"><div class="ico" style="--c:${CAT[k].c}">${ic(CAT[k].i)}</div><div><b>${t(k)}</b><small id="cnt-${k}">&nbsp;</small></div></button>`).join('')}</div>`;
   bindHead(el);
   el.querySelector('.tiles').onclick = e => { const b = e.target.closest('[data-c]'); if (b) openCategory(b.dataset.c); };
-  drawStorage(); drawFavs(); drawLabels(); loadStats();
+  drawStorage(); drawFavs(); drawSmart(); drawLabels(); loadStats();
 }
 function loadStats() { return task('stats').then(s => { statsCache = s; if (S.tab === 'storage') drawStorage(); }).catch(() => { }); }
 function drawStorage() {
@@ -491,18 +493,19 @@ function openCategory(cat, color) {
     if (!p) { toast(t('empty')); return; }
     setTab('files'); openPath(p); return;
   }
-  const photos = cat === 'image' || cat === 'video';
+  const photos = cat === 'image' || cat === 'video' || (cat === 'smart' && color.kinds.length > 0 && color.kinds.every(k => k === 'image' || k === 'video'));
   let mode = photos ? 'photos' : 'list';
-  const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2>${cat === 'label' ? `<i class="lb" style="background:${LABELS[color - 1]}"></i>${t('labelV')[color - 1]}` : t(cat)}</h2><button class="ib" data-a="view">${ic(photos ? 'list' : 'grid')}</button><button class="ib" data-a="sort">${ic('sort')}</button></div>
+  const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2>${cat === 'label' ? `<i class="lb" style="background:${LABELS[color - 1]}"></i>${t('labelV')[color - 1]}` : cat === 'smart' ? esc(smartName(color)) : t(cat)}</h2>${cat === 'smart' ? `<button class="ib" data-a="edit" aria-label="${t('edit')}">${ic('edit')}</button>` : ''}<button class="ib" data-a="view">${ic(photos ? 'list' : 'grid')}</button><button class="ib" data-a="sort">${ic('sort')}</button></div>
     <div class="bar2"><span class="grow" id="ccount"></span></div><div class="scroll"><div class="empty">…</div></div>`, { withNav: true });
   const fl = new FileList(pg.el.querySelector('.scroll'), { onOpen: (it, all) => openItem(it, all), mode: () => mode });
   let items = [], sortBy = 'date';
   const draw = () => { fl.set(sortItems(items, sortBy, sortBy === 'name')); pg.el.querySelector('#ccount').textContent = plural(items.length) + ' · ' + fmtSize(items.reduce((a, b) => a + (b.s || 0), 0)); };
-  pg.reload = () => task(cat === 'recent' ? 'recent' : cat === 'label' ? 'labeled' : 'category', { cat, c: color }).then(r => { items = r; draw(); });
+  pg.reload = () => task(cat === 'recent' ? 'recent' : cat === 'label' ? 'labeled' : cat === 'smart' ? 'smart' : 'category', cat === 'smart' ? color : { cat, c: color }).then(r => { items = r; draw(); });
   pg.reload().catch(e => toast(errMsg(e)));
   pg.el.querySelector('.hdr').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'back') popPage();
+    if (a === 'edit') smartForm(color);
     if (a === 'view') { mode = mode === 'list' ? (photos ? 'photos' : 'grid') : 'list'; e.target.closest('button').innerHTML = ic(mode === 'list' ? (photos ? 'grid' : 'grid') : 'list'); fl.render(); }
     if (a === 'sort') menu([['date', 'byDate'], ['name', 'byName'], ['size', 'bySize']].map(([k, l]) => ({ t: t(l), v: sortBy === k ? '✓' : '', fn: () => { sortBy = k; draw(); } })), t('sort'));
   };
@@ -1108,13 +1111,13 @@ async function doClean() {
 /* ===================== Инструменты ===================== */
 function renderTools() {
   const el = $('#tab-tools');
-  el.innerHTML = head(t('tools')) + `<div class="tools">${[['clean', 'chart', '#2FC46B', 'analyze', 'analyzeSub'], ['trash', 'trash', '#FF5A5F', 'trash', 'trashSub'], ['vault', 'lock', '#5B6CFF', 'vault', 'vaultSub'], ['wifi', 'wifi', '#19B5FE', 'wifi', 'wifiSub'], ['net', 'pc', '#2F7BF6', 'net', 'netSub'], ['sort', 'sortf', '#17A28B', 'sfTitle', 'sfSub'], ['dual', 'split', '#FF8A3D', 'dual', 'dualSub'], ['def', 'app', '#A35BFF', 'defaults', 'defaultsSub'], ['style', 'palette', '#F0568C', 'style', 'styleSub']]
+  el.innerHTML = head(t('tools')) + `<div class="tools">${[['clean', 'chart', '#2FC46B', 'analyze', 'analyzeSub'], ['trash', 'trash', '#FF5A5F', 'trash', 'trashSub'], ['vault', 'lock', '#5B6CFF', 'vault', 'vaultSub'], ['wifi', 'wifi', '#19B5FE', 'wifi', 'wifiSub'], ['net', 'pc', '#2F7BF6', 'net', 'netSub'], ['backup', 'cloud', '#FFB020', 'bk', 'bkSub'], ['sort', 'sortf', '#17A28B', 'sfTitle', 'sfSub'], ['dual', 'split', '#FF8A3D', 'dual', 'dualSub'], ['def', 'app', '#A35BFF', 'defaults', 'defaultsSub'], ['style', 'palette', '#F0568C', 'style', 'styleSub']]
     .map(([a, i, c, n, d]) => `<button class="tool" data-x="${a}"><div class="ico" style="--c:${c}">${ic(i)}</div><b>${t(n)}</b><small>${t(d)}</small></button>`).join('')}</div>`;
   bindHead(el);
   el.querySelector('.tools').onclick = e => {
     const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
     if (x === 'dual') { S.dual = true; store.set('dual', true); setTab('files'); return; }
-    ({ clean: () => setTab('clean'), trash: openTrash, vault: openVault, wifi: openWifi, net: openNet, sort: () => sortFolder(join(S.root, 'Download')), def: openDefaults, style: () => openStyles() })[x]();
+    ({ clean: () => setTab('clean'), trash: openTrash, vault: openVault, wifi: openWifi, net: openNet, backup: openBackup, sort: () => sortFolder(join(S.root, 'Download')), def: openDefaults, style: () => openStyles() })[x]();
   };
 }
 

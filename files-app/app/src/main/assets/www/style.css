@@ -418,3 +418,8 @@ html.dark[data-style=glass]{--card:rgba(40,44,58,.62);--line:rgba(255,255,255,.0
 .stor .bar{height:8px;margin:9px 0 0}.stor .two{margin-top:11px;gap:8px}.stor .two .btn{height:38px;font-size:14px;border-radius:min(var(--rs),14px)}.stor .two .btn svg{width:19px;height:19px}
 .hint.small{font-size:12px;padding:0 22px 2px}
 [data-style=hand] .top{padding:36px 22px 12px}[data-style=hand] .top h1{font-size:34px}
+/* 2.3 */
+#smart .lchips button svg{width:18px;height:18px;color:var(--acc)}
+.pills{display:flex;flex-wrap:wrap;gap:7px}.pills button{height:36px;padding:0 14px;border-radius:18px;background:var(--chip);font-size:13.5px}.pills button.on{background:var(--acc);color:#fff}
+.bkst{padding:16px 18px}.bkst b{display:block;font-size:16px}.bkst small{display:block;color:var(--tx2);font-size:13px;margin:3px 0 12px;overflow:hidden;text-overflow:ellipsis}.bkst .prog{margin:0 0 12px}.bkst .btn{height:42px}
+#smart .lchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#smart .lchips::-webkit-scrollbar{display:none}#smart .lchips button{flex:none;gap:7px;white-space:nowrap}

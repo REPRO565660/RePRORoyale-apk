@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         bars(resources.getBoolean(R.bool.light))
-        if (b == null) handleIntent(intent)
+        if (b == null) { handleIntent(intent); Backup.kick(this) }
         web.loadUrl("https://app.local/index.html")
         contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, media)
         io.execute { vault.clearTemp(); Net.cache(this).deleteRecursively(); if (Environment.isExternalStorageManager()) Trash.purgeOld() }
@@ -357,6 +357,14 @@ class MainActivity : Activity() {
             "icons" -> Icons.all(this@MainActivity)
             "iconPick" -> ui { pick(o.getString("k")) }
             "iconReset" -> { Icons.reset(this@MainActivity, o.optString("k").ifEmpty { null }); true }
+            "backup" -> Backup.state(this@MainActivity)
+            "backupSave" -> { Backup.save(this@MainActivity, o); true }
+            "backupStop" -> { Backup.stop(); true }
+            "backupNow" -> ui {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+                startForegroundService(Intent(this@MainActivity, BackupService::class.java))
+            }
             "netAll" -> Net.all()
             "netSave" -> Net.save(o)
             "netTrust" -> { Net.trust(o.getString("id"), o.getString("cert")); true }
@@ -446,6 +454,7 @@ class MainActivity : Activity() {
             return when (m) {
                 "stats" -> Fs.stats(c)
                 "recent" -> Fs.recent(c)
+                "smart" -> Fs.smart(c, o)
                 "category" -> Fs.category(c, o.getString("cat"))
                 "search" -> search(File(o.getString("root")), o.getString("q").lowercase(), stop)
                 "size" -> File(o.getString("p")).let { JSONObject().put("s", Fs.totalSize(it)).put("files", Fs.countFiles(it)) }
