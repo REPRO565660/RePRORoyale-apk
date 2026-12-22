@@ -17,8 +17,9 @@ object Trash {
         if (!f.renameTo(to)) {
             val ok = runCatching { Fs.copy(f, dir, false).renameTo(to) }.getOrDefault(false)
             if (!ok) return false
+            Labels.moved(f, to)
             Fs.deleteRec(f)
-        }
+        } else Labels.moved(f, to)
         File(dir, "$id.json").writeText(JSONObject().put("id", id).put("name", f.name).put("from", f.absolutePath)
             .put("time", System.currentTimeMillis()).put("d", to.isDirectory).put("s", Fs.totalSize(to)).toString())
         return true
@@ -41,7 +42,12 @@ object Trash {
         parent.mkdirs()
         val target = Fs.uniqueTarget(parent, from.name)
         val f = File(dir, id)
-        if (!f.renameTo(target)) check(Fs.copy(f, parent, true).renameTo(target)) { "Не удалось восстановить ${from.name}" }
+        if (f.renameTo(target)) Labels.moved(f, target)
+        else {
+            val x = Fs.copy(f, parent, true)
+            check(x.renameTo(target)) { "Не удалось восстановить ${from.name}" }
+            Labels.moved(x, target)
+        }
         meta.delete()
         return target.absolutePath
     }

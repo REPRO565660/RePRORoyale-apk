@@ -13,6 +13,7 @@
   const catOf = { image: ['jpg', 'png'], video: ['mp4'], audio: ['mp3'], doc: ['pdf', 'docx', 'txt'], apk: ['apk'], archive: ['zip'] };
   const defs = ['image', 'video', 'audio', 'doc', 'archive'].map((k, i) => ({ k, on: true, us: i === 4, label: i === 4 ? 'Файлы 2' : i === 0 ? 'Галерея' : null, pkg: i === 0 ? 'com.miui.gallery' : i === 4 ? 'tj.files.app2' : null }));
   window.MOCK = { fs, add, R };
+  const marks = {};
   let pin = null; const vault = [], trash = [];
   const api = {
     perm: () => true, askPerm: () => true, root: () => R, roots: () => [{ name: 'internal', path: R, total: 128e9, free: 41e9, primary: true }],
@@ -22,13 +23,15 @@
     apkInfo: () => ({ label: 'Demo', pkg: 'tj.demo', ver: '1.0', installed: null }), trashList: () => trash, trashRestore: () => [], trashRemove: () => true, trashEmpty: () => (trash.length = 0, true),
     vaultHasPin: () => !!pin, vaultSetPin: a => (pin = a.pin, true), vaultCheck: a => a.pin === pin, vaultList: () => vault, vaultRemove: () => true, vaultLock: () => true, vaultOpen: () => true,
     bio: () => true, wifiStart: () => (api._wifi = 'http://192.168.1.5:8080/k7m2xq/', true), wifiStop: () => (api._wifi = null, true), wifiState: () => ({ url: api._wifi || null, ip: '192.168.1.5' }),
-    version: () => '2.0', isArchive: () => true, bars: () => true, cacheDir: () => '/data/cache/arch', watch: () => true, item: a => fs[a.p], play: () => true, pdfInfo: () => [1.41, 1.41], defaultEnable: a => { const d = defs.find(x => x.k === a.k); d.on = a.on; return true; }, defaultAsk: a => { const d = defs.find(x => x.k === a.k); d.us = true; d.label = 'Файлы 2'; setTimeout(() => window.onDefaultPicked(), 50); return true; }, defaults: () => defs, appDetails: () => true, insets: () => ({ top: 24, bottom: 16 }),
+    labels: () => marks, labelCounts: () => [1, 2, 3, 4, 5, 6].map(c => Object.keys(marks).filter(p => marks[p] === c && fs[p]).length), labelSet: a => { a.ps.forEach(p => { if (a.c) marks[p] = a.c; else delete marks[p]; }); return true; },
+    version: () => '2.1', isArchive: () => true, bars: () => true, cacheDir: () => '/data/cache/arch', watch: () => true, item: a => fs[a.p], play: () => true, pdfInfo: () => [1.41, 1.41], defaultEnable: a => { const d = defs.find(x => x.k === a.k); d.on = a.on; return true; }, defaultAsk: a => { const d = defs.find(x => x.k === a.k); d.us = true; d.label = 'Файлы 2'; setTimeout(() => window.onDefaultPicked(), 50); return true; }, defaults: () => defs, appDetails: () => true, insets: () => ({ top: 24, bottom: 16 }),
   };
   const tasks = {
     paste: a => a.ps.length, trash: a => { a.ps.forEach(p => { trash.push({ id: 'x' + trash.length, name: fs[p].n, from: p, time: now, d: fs[p].d, s: fs[p].s, left: 30 }); delete fs[p]; }); return a.ps.length; },
     delete: a => { a.ps.forEach(p => delete fs[p]); return a.ps.length; }, size: () => ({ s: 123456789, files: 42 }),
     search: a => Object.values(fs).filter(f => f.n.toLowerCase().includes(a.q)),
     category: a => files().filter(f => (catOf[a.cat] || []).includes(ext(f.n)) || (a.cat === 'download' && f.p.includes('/Download/'))),
+    labeled: a => Object.values(fs).filter(f => marks[f.p] === a.c),
     recent: () => files().sort((x, y) => y.m - x.m),
     stats: () => { const o = { total: 128e9, free: 41e9 }; for (const k in catOf) { const l = files().filter(f => catOf[k].includes(ext(f.n))); o[k] = { size: l.reduce((a, b) => a + b.s, 0) * 400, count: l.length }; } return o; },
     archList: () => ({ kind: 'zip', encrypted: false, entries: [{ n: 'docs/', d: true, s: 0, m: now }, { n: 'docs/readme.txt', d: false, s: 1200, m: now }, { n: 'docs/img/photo.jpg', d: false, s: 2e6, m: now }, { n: 'setup.exe', d: false, s: 9e6, m: now }] }),

@@ -1,7 +1,5 @@
 package tj.files.app
 
-import com.github.junrar.Archive
-import com.github.junrar.Junrar
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.AesKeyStrength
@@ -26,7 +24,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 
-/** Архивы: ZIP, 7z, RAR4, TAR, GZ, BZ2, XZ. */
+/** Архивы: ZIP, 7z, RAR4, RAR5, TAR, GZ, BZ2, XZ. */
 object Archives {
     private fun kind(f: File): String {
         val n = f.name.lowercase()
@@ -37,7 +35,7 @@ object Archives {
             e(".tar.xz", ".txz") -> "txz"
             e(".tar") -> "tar"
             e(".7z") || Regex("\\.7z\\.\\d{3}$").containsMatchIn(n) -> "7z"
-            e(".rar") -> "rar"
+            e(".rar") || Regex("\\.r\\d\\d$").containsMatchIn(n) -> "rar"
             e(".gz") -> "gz"
             e(".bz2") -> "bz2"
             e(".xz") -> "xz"
@@ -64,6 +62,17 @@ object Archives {
     private fun zip(f: File, pwd: String?) = ZipFile(f, pwd?.toCharArray())
     private fun inner(f: File) = f.name.substringBeforeLast('.')
 
+    /** Имена внутри .docx, .epub и похожих файлов; пусто, если это не ZIP. */
+    fun names(f: File): List<String> = runCatching { java.util.zip.ZipFile(f).use { z -> z.entries().asSequence().map { it.name }.toList() } }.getOrDefault(emptyList())
+
+    /** Один файл из документа. Размер ограничен, чтобы испорченный документ не занял всю память. */
+    fun entry(f: File, name: String, max: Int = 64 shl 20): ByteArray? = java.util.zip.ZipFile(f).use { z ->
+        val e = z.getEntry(name) ?: return null
+        val out = java.io.ByteArrayOutputStream()
+        z.getInputStream(e).use { i -> val b = ByteArray(65536); while (true) { val n = i.read(b); if (n < 0) break; check(out.size() + n <= max) { "big" }; out.write(b, 0, n) } }
+        out.toByteArray()
+    }
+
     fun list(path: String, pwd: String?): JSONObject {
         val f = File(path)
         val k = kind(f)
@@ -77,7 +86,7 @@ object Archives {
                 z.fileHeaders.forEach { add(it.fileName, it.isDirectory, it.uncompressedSize, it.lastModifiedTimeEpoch) }
             }
             "7z" -> seven(f, pwd).use { z -> z.entries.forEach { add(it.name ?: inner(f), it.isDirectory, it.size, if (it.hasLastModifiedDate) it.lastModifiedDate.time else 0L) } }
-            "rar" -> Archive(f, pwd).use { a -> enc = a.isEncrypted; a.fileHeaders.forEach { add(it.fileName.replace('\\', '/'), it.isDirectory, it.fullUnpackSize, it.mTime?.time ?: 0L) } }
+            "rar" -> Rar.list(f, pwd).let { (l, e) -> enc = e; l.forEach { add(it.name, it.dir, it.size, it.time) } }
             "tar", "tgz", "tbz", "txz" -> tar(f, k).use { t -> generateSequence { t.nextEntry }.forEach { add(it.name, it.isDirectory, it.size, it.modTime.time) } }
             else -> add(inner(f), false, -1, f.lastModified())
         }
@@ -127,10 +136,7 @@ object Archives {
                 if (!pwd.isNullOrEmpty()) throw IllegalStateException("password", e)
                 throw e
             }
-            "rar" -> {
-                progress(-1, f.name)
-                n = (if (pwd.isNullOrEmpty()) Junrar.extract(f, dest) else Junrar.extract(f, dest, pwd)).size
-            }
+            "rar" -> n = Rar.extract(f, dest, pwd, want, progress, stop)
             "tar", "tgz", "tbz", "txz" -> tar(f, k).use { t ->
                 generateSequence { t.nextEntry }.forEach { e ->
                     stop()
@@ -210,7 +216,7 @@ object Archives {
         return out
     }
 
-    fun test(path: String, pwd: String?): String {
+    fun test(path: String, pwd: String?, progress: Progress = { _, _ -> }, cancelled: () -> Boolean = { false }): String {
         val f = File(path)
         var n = 0
         when (kind(f)) {
@@ -222,6 +228,7 @@ object Archives {
                 val b = ByteArray(65536)
                 generateSequence { z.nextEntry }.forEach { if (!it.isDirectory) { while (z.read(b) >= 0) Unit; n++ } }
             }
+            "rar" -> n = Rar.extract(f, null, pwd, { true }, progress) { if (cancelled()) throw InterruptedException("cancelled") }
             else -> { list(path, pwd); return "OK: структура архива читается" }
         }
         return "OK: проверено файлов $n"

@@ -9,7 +9,7 @@ const store = {
 const S = {
   lang: store.get('lang', /^tg/i.test(navigator.language) ? 'tg' : 'ru'), theme: store.get('theme', 'auto'), hidden: store.get('hidden', false), useTrash: store.get('useTrash', true),
   sort: store.get('sort', 'name'), asc: store.get('asc', true), view: store.get('view', 'list'), dual: store.get('dual', false),
-  accent: store.get('accent', 'blue'), shape: store.get('shape', 'round'), startTab: store.get('startTab', 'recent'), builtin: store.get('builtin', true), favs: store.get('favs', []),
+  accent: store.get('accent', 'blue'), shape: store.get('shape', 'round'), startTab: store.get('startTab', 'recent'), builtin: store.get('builtin', true), favs: store.get('favs', []), readFs: store.get('readFs', 17),
   tab: 'recent', clip: null, pick: null, root: '/storage/emulated/0'
 };
 function t(k, v) { let s = (I18N[S.lang] || I18N.ru)[k]; if (s == null) s = I18N.ru[k] ?? k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; }
@@ -68,6 +68,7 @@ const P = {
   share: 'M18 2a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM6 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM18 16a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM8.6 10.5l6.8-4M8.6 13.5l6.8 4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', zip: 'M7 3h10v18H7zM12 5v2M12 9v2M12 13v2M10.5 16.5h3v2.5h-3z', extract: 'M4 10h16v10H4zM12 15V3M8 7l4-4 4 4',
   info: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM12 11v6M12 7.5v.01', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  label: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01',
   openw: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', restore: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5', globe: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z',
   finger: 'M12 11v4M8.5 16c0-4.5 1-8 3.5-8s3.5 3.5 3.5 8M5 14c0-6 3-10 7-10s7 4 7 10M10 20c.6-1.2 1-3 1-5', bksp: 'M21 5H9l-6 7 6 7h12zM12 9l6 6M18 9l-6 6',
@@ -86,10 +87,11 @@ const CAT = {
 const EXT = {
   image: 'jpg jpeg png gif webp bmp heic heif svg ico tif tiff raw dng', video: 'mp4 mkv avi mov webm 3gp m4v ts flv wmv mpg mpeg',
   audio: 'mp3 m4a aac wav ogg opus flac amr wma mid midi', archive: 'zip rar 7z tar gz tgz bz2 tbz2 xz txz jar zst', apk: 'apk apks xapk',
+  doc: 'pdf doc docx docm dotx xls xlsx xlsm ppt pptx pptm pps ppsx odt ods odp rtf epub fb2 djvu tsv',
   text: 'txt md log json xml csv ini cfg conf yml yaml properties srt vtt sh py js kt java c cpp h css html htm sql gradle',
 };
 const KIND = {}; for (const k in EXT) EXT[k].split(' ').forEach(e => KIND[e] = k);
-function kindOf(n) { return KIND[extOf(n)] || (/\.(z\d\d|\d{3})$/i.test(n) ? 'archive' : 'other'); }
+function kindOf(n) { return KIND[extOf(n)] || (/\.(z\d\d|r\d\d|\d{3})$/i.test(n) ? 'archive' : 'other'); }
 function typeIcon(it) {
   if (it.d) { const sp = FOLDER_SPEC[it.n]; return `<div class="fi folder">${FOLDER}</div>`; }
   const e = extOf(it.n), k = kindOf(it.n);
@@ -161,7 +163,7 @@ function runTask(title, m, a) {
 }
 function errMsg(e) {
   const m = e && e.message || String(e);
-  return m === 'cancelled' ? t('cancelled') : m === 'password' ? t('wrongPass') : m === 'rar5' ? t('rar5') : m === 'exists' ? t('exists') : t('error') + ': ' + m;
+  return m === 'cancelled' ? t('cancelled') : m === 'password' ? t('wrongPass') : ['volume', 'memory', 'broken'].includes(m) ? t('arc_' + m) : m === 'exists' ? t('exists') : t('error') + ': ' + m;
 }
 
 /* ===================== Тема и язык ===================== */
@@ -174,12 +176,31 @@ function applyTheme() {
 }
 mq.addEventListener && mq.addEventListener('change', applyTheme);
 
+/* ===================== Цветные метки ===================== */
+const LABELS = ['#F2453D', '#FF9500', '#F5C400', '#2FB457', '#2F7BF6', '#A35BFF'];
+let labels = {};
+function readLabels() { try { labels = call('labels') || {}; } catch (e) { } }
+function dot(p) { const c = labels[p]; return c ? `<i class="lb" style="background:${LABELS[c - 1]}" role="img" aria-label="${esc(t('label') + ': ' + t('labelV')[c - 1])}"></i>` : ''; }
+function labelDialog(ps) {
+  readLabels();
+  const cur = ps.every(p => labels[p] === labels[ps[0]]) ? labels[ps[0]] || 0 : -1;
+  const s = sheet(`<h3>${t('label')}</h3><div class="lbs">${LABELS.map((c, i) => `<button data-c="${i + 1}" class="${cur === i + 1 ? 'on' : ''}"><i style="background:${c}"></i><span>${t('labelV')[i]}</span></button>`).join('')}</div>
+    <div class="btns"><button class="btn gray" data-c="0">${t(cur ? 'labelOff' : 'cancel')}</button></div>`);
+  s.el.onclick = e => {
+    const b = e.target.closest('[data-c]'); if (!b) return; const c = +b.dataset.c; s.close();
+    if (!c && !cur) return;
+    try { call('labelSet', { ps, c }); toast(t(c ? 'labelSet' : 'labelDel')); } catch (er) { toast(errMsg(er)); }
+    afterChange();
+  };
+}
+
 /* ===================== Список файлов с выделением ===================== */
 const Sel = { list: null, set: new Set() };
 class FileList {
   constructor(el, opts) { this.el = el; this.o = opts; this.items = []; this.bind(); }
   set(items) {
-    const key = JSON.stringify(items) + S.lang;
+    readLabels();
+    const key = JSON.stringify(items) + S.lang + items.map(i => labels[i.p] || '').join();
     if (key === this.key && this.el.childElementCount) return; // ничего не изменилось — не мигаем
     this.key = key; this.items = items; this.render();
   }
@@ -197,11 +218,11 @@ class FileList {
       return out + '</div>';
     };
     if (m === 'photos') {
-      this.el.innerHTML = grouped('photos', (it, i) => `<div class="ph ${sel && sel.has(it.p) ? 'sel' : ''}" data-i="${i}"><img loading="lazy" src="thumb?s=256&p=${encodeURIComponent(it.p)}" onerror="this.style.opacity=0">${kindOf(it.n) === 'video' ? `<span class="dur">▶</span>` : ''}</div>`);
+      this.el.innerHTML = grouped('photos', (it, i) => `<div class="ph ${sel && sel.has(it.p) ? 'sel' : ''}" data-i="${i}"><img loading="lazy" src="thumb?s=256&p=${encodeURIComponent(it.p)}" onerror="this.style.opacity=0">${kindOf(it.n) === 'video' ? `<span class="dur">▶</span>` : ''}${dot(it.p)}</div>`);
       return;
     }
     const sub = it => this.o.sub ? this.o.sub(it) : it.d ? `${fmtDate(it.m)} · ${it.c} ${t('items')}` : `${fmtDate(it.m)} · ${fmtSize(it.s)}`;
-    this.el.innerHTML = grouped(m === 'grid' ? 'grid' : 'list', (it, i) => `<div class="it ${sel && sel.has(it.p) ? 'sel' : ''}" data-i="${i}">${typeIcon(it)}<div class="meta"><div class="nm">${esc(it.n)}</div><div class="sub">${esc(sub(it))}</div></div>${sel ? '<div class="chk"></div>' : it.d ? ic('back', 'arr').replace('<svg', '<svg style="transform:rotate(180deg)"') : ''}</div>`);
+    this.el.innerHTML = grouped(m === 'grid' ? 'grid' : 'list', (it, i) => `<div class="it ${sel && sel.has(it.p) ? 'sel' : ''}" data-i="${i}">${typeIcon(it)}<div class="meta"><div class="nm">${dot(it.p)}${esc(it.n)}</div><div class="sub">${esc(sub(it))}</div></div>${sel ? '<div class="chk"></div>' : it.d ? ic('back', 'arr').replace('<svg', '<svg style="transform:rotate(180deg)"') : ''}</div>`);
   }
   bind() {
     let timer = null, long = false, sx = 0, sy = 0;
@@ -302,7 +323,7 @@ function refreshAll(user) {
   if (Sel.list || (sheets.length && !user)) { dirty = true; return Promise.resolve(); }
   dirty = false; const w = [];
   if (S.tab === 'recent') w.push(loadRecent());
-  if (S.tab === 'storage') { w.push(loadStats()); drawFavs(); }
+  if (S.tab === 'storage') { w.push(loadStats()); drawFavs(); drawLabels(); }
   if (S.tab === 'files') reloadPanes(); else pages.forEach(p => p.reload && !p.noAuto && w.push(p.reload()));
   return Promise.all(w).catch(() => { });
 }
@@ -353,12 +374,12 @@ function loadRecent() { return task('recent').then(r => { recentItems = r; if (S
 /* ===================== Память ===================== */
 function renderStorage() {
   const el = $('#tab-storage');
-  el.innerHTML = head(t('storage')) + `<div class="card stor" id="stor"></div><div id="favs"></div>
+  el.innerHTML = head(t('storage')) + `<div class="card stor" id="stor"></div><div id="favs"></div><div id="labels"></div>
   <div class="sec">${t('categories')}</div>
   <div class="tiles">${['image', 'video', 'audio', 'doc', 'download', 'telegram', 'apk', 'archive'].map(k => `<button class="tile" data-c="${k}"><div class="ico" style="--c:${CAT[k].c}">${ic(CAT[k].i)}</div><div><b>${t(k)}</b><small id="cnt-${k}">&nbsp;</small></div></button>`).join('')}</div>`;
   bindHead(el);
   el.querySelector('.tiles').onclick = e => { const b = e.target.closest('[data-c]'); if (b) openCategory(b.dataset.c); };
-  drawStorage(); drawFavs(); loadStats();
+  drawStorage(); drawFavs(); drawLabels(); loadStats();
 }
 function loadStats() { return task('stats').then(s => { statsCache = s; if (S.tab === 'storage') drawStorage(); }).catch(() => { }); }
 function drawStorage() {
@@ -384,10 +405,16 @@ function drawFavs() {
   el.innerHTML = `<div class="sec">${t('favs')}</div>` + (l.length ? `<div class="favs">${l.map(p => `<button data-p="${esc(p)}"><div class="fi folder">${FOLDER}</div><span>${esc(p === S.root ? t('internal') : base(p))}</span></button>`).join('')}</div>` : `<div class="hint">${t('favHint')}</div>`);
   el.onclick = e => { const b = e.target.closest('[data-p]'); if (b) openPath(b.dataset.p, 0); };
 }
+function drawLabels() {
+  const el = $('#labels'); if (!el) return;
+  let n = []; try { n = call('labelCounts'); } catch (e) { }
+  el.innerHTML = `<div class="sec">${t('labels')}</div>` + (n.some(x => x) ? `<div class="lchips">${LABELS.map((c, i) => n[i] ? `<button data-c="${i + 1}"><i class="lb" style="background:${c}"></i>${t('labelV')[i]}<small>${n[i]}</small></button>` : '').join('')}</div>` : `<div class="hint">${t('labelHint')}</div>`);
+  el.onclick = e => { const b = e.target.closest('[data-c]'); if (b) openCategory('label', +b.dataset.c); };
+}
 function toggleFav(p) { const on = !S.favs.includes(p); S.favs = on ? [...S.favs, p] : S.favs.filter(x => x !== p); store.set('favs', S.favs); toast(t(on ? 'favAdded' : 'favRemoved')); }
 
 /* ===================== Категории ===================== */
-function openCategory(cat) {
+function openCategory(cat, color) {
   if (cat === 'telegram') {
     const cands = [S.root + '/Android/media/org.telegram.messenger/Telegram', S.root + '/Telegram', S.root + '/Download/Telegram'];
     const p = cands.find(x => { try { return call('exists', { p: x }); } catch (e) { return false; } });
@@ -396,12 +423,12 @@ function openCategory(cat) {
   }
   const photos = cat === 'image' || cat === 'video';
   let mode = photos ? 'photos' : 'list';
-  const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2>${t(cat)}</h2><button class="ib" data-a="view">${ic(photos ? 'list' : 'grid')}</button><button class="ib" data-a="sort">${ic('sort')}</button></div>
+  const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2>${cat === 'label' ? `<i class="lb" style="background:${LABELS[color - 1]}"></i>${t('labelV')[color - 1]}` : t(cat)}</h2><button class="ib" data-a="view">${ic(photos ? 'list' : 'grid')}</button><button class="ib" data-a="sort">${ic('sort')}</button></div>
     <div class="bar2"><span class="grow" id="ccount"></span></div><div class="scroll"><div class="empty">…</div></div>`, { withNav: true });
   const fl = new FileList(pg.el.querySelector('.scroll'), { onOpen: (it, all) => openItem(it, all), mode: () => mode });
   let items = [], sortBy = 'date';
   const draw = () => { fl.set(sortItems(items, sortBy, sortBy === 'name')); pg.el.querySelector('#ccount').textContent = plural(items.length) + ' · ' + fmtSize(items.reduce((a, b) => a + (b.s || 0), 0)); };
-  pg.reload = () => task(cat === 'recent' ? 'recent' : 'category', { cat }).then(r => { items = r; draw(); });
+  pg.reload = () => task(cat === 'recent' ? 'recent' : cat === 'label' ? 'labeled' : 'category', { cat, c: color }).then(r => { items = r; draw(); });
   pg.reload().catch(e => toast(errMsg(e)));
   pg.el.querySelector('.hdr').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -518,6 +545,7 @@ async function selAction(a) {
     const one = its.length === 1 ? its[0] : null;
     const items = [];
     items.push(one ? { t: t('rename'), icon: 'edit', fn: () => renameItem(one) } : { t: t('renameMany'), icon: 'edit', fn: () => renameMany(its) });
+    items.push({ t: t('label'), icon: 'label', fn: () => labelDialog(ps) });
     if (one && one.d) items.push({ t: t(S.favs.includes(one.p) ? 'favDel' : 'favAdd'), icon: 'star', fn: () => toggleFav(one.p) });
     if (one && !one.d) items.push({ t: t('showInFolder'), icon: 'folder', fn: () => openPath(parent(one.p)) });
     items.push({ t: t('compress'), icon: 'zip', fn: () => compressDialog(ps) });
@@ -583,6 +611,7 @@ function props(it) {
 function openItem(it, all) {
   if (it.d) { setTab('files'); openPath(it.p); return; }
   const k = kindOf(it.n);
+  if (canRead(it.n) && (S.builtin || k === 'text' || k === 'archive')) return openReader(it.p);
   if (k === 'archive' && !/\.(apks|xapk|jar)$/i.test(it.n)) return openArchive(it.p);
   if (k === 'image' && !/\.svg$/i.test(it.n)) return openViewer((all || [it]).filter(x => !x.d && kindOf(x.n) === 'image'), it.p);
   if (k === 'text' && (it.s || 0) < 2e6) return openEditor(it.p);
@@ -728,7 +757,7 @@ async function openArchive(p) {
       // извлечь один файл во временную папку и открыть
       try {
         const tmp = join(call('cacheDir'), String(Math.abs(hash(p))));
-        await withPassword(p, pwd => runTask(t('extracting'), 'extract', { p, dst: tmp, pwd, only: info.kind === 'rar' ? undefined : [it.p] }));
+        await withPassword(p, pwd => runTask(t('extracting'), 'extract', { p, dst: tmp, pwd, only: [it.p] }));
         openItem({ n: it.n, p: join(tmp, it.p), s: it.s, d: false }, null);
       } catch (e) { if (e.message !== 'cancelled') toast(errMsg(e)); }
     }, mode: () => 'list'
@@ -1041,7 +1070,7 @@ function openSettings() {
       ${opt('dual', 'split', '#19B5FE', t('dual'), sw(S.dual))}</div>
     <div class="sec">${t('about')}</div><div class="card">
       ${opt('perm', 'folder', '#2FC46B', t('storageAccess'), val(perm ? t('granted') : t('grant')))}
-      ${opt('ver', 'info', '#8E9AAB', t('app'), val(`${t('version')} ${esc(ver)}`), 'ZIP · 7z · RAR4 · TAR · GZ · BZ2 · XZ')}</div>`;
+      ${opt('ver', 'info', '#8E9AAB', t('app'), val(`${t('version')} ${esc(ver)}`), 'ZIP · 7z · RAR4 · RAR5 · TAR · GZ · BZ2 · XZ')}</div>`;
   };
   draw(); pg.reload = draw;
   const toggle = k => { S[k] = !S[k]; store.set(k, S[k]); draw(); };

@@ -29,6 +29,11 @@ object Fs {
         "7z" -> "application/x-7z-compressed"
         "apk" -> "application/vnd.android.package-archive"
         "rar" -> "application/vnd.rar"
+        "fb2" -> "application/x-fictionbook+xml"
+        "epub" -> "application/epub+zip"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         in TEXT -> "text/plain"
         else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(e) ?: "application/octet-stream"
     }
@@ -132,7 +137,7 @@ object Fs {
         check(d != s && !d.startsWith("$s/")) { "Нельзя скопировать папку в саму себя" }
         if (move && src.canonicalFile.parentFile?.path == d) return src // уже на месте
         val target = uniqueTarget(dstDir, src.name)
-        if (move && src.renameTo(target)) { onBytes(totalSize(target)); return target }
+        if (move && src.renameTo(target)) { Labels.moved(src, target); onBytes(totalSize(target)); return target }
         if (src.isDirectory) {
             check(target.mkdirs()) { "Не удалось создать папку ${target.name}" }
             src.listFiles()?.forEach { copy(it, target, move, onBytes, cancelled) }
@@ -147,13 +152,16 @@ object Fs {
             target.setLastModified(src.lastModified())
             if (move) src.delete()
         }
+        if (move) Labels.moved(src, target)
         return target
     }
 
-    fun deleteRec(f: File): Boolean {
-        if (f.isDirectory) f.listFiles()?.forEach { deleteRec(it) }
+    private fun del(f: File): Boolean {
+        if (f.isDirectory) f.listFiles()?.forEach { del(it) }
         return f.delete()
     }
+
+    fun deleteRec(f: File): Boolean = del(f).also { if (it) Labels.removed(f) }
 
     /** Переименовать один или несколько файлов. При любой ошибке все имена возвращаются назад. */
     fun rename(items: List<Pair<File, String>>): List<File> {
@@ -177,6 +185,8 @@ object Fs {
         }
         moves.forEachIndexed { i, m -> step(m.first, temps[i]) }
         moves.forEachIndexed { i, m -> step(temps[i], m.second) }
+        moves.forEachIndexed { i, m -> Labels.moved(m.first, temps[i]) }
+        moves.forEachIndexed { i, m -> Labels.moved(temps[i], m.second) }
         return moves.map { it.second }
     }
 

@@ -16,8 +16,8 @@ android {
         applicationId 'tj.files.app2'
         minSdk 30
         targetSdk 35
-        versionCode 20
-        versionName '2.0'
+        versionCode 21
+        versionName '2.1'
     }
     signingConfigs {
         if (ksFile.exists()) release {
@@ -35,11 +35,24 @@ android {
     testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = '2g'; testLogging { events 'passed', 'failed'; exceptionFormat 'full' } } } }
 }
 
+// В junrar 8.1.2 не распаковываются зашифрованные файлы, разрезанные между частями архива.
+// Два её класса заменены исправленными копиями из src/main/java/com/github/junrar (правки помечены «Файлы 2»).
+configurations { junrarRaw { transitive = false } }
+def junrarPatched = tasks.register('junrarPatched', Jar) {
+    archiveFileName = 'junrar-patched.jar'
+    destinationDirectory = layout.buildDirectory.dir('patched')
+    from({ zipTree(configurations.junrarRaw.singleFile) }) {
+        exclude 'com/github/junrar/Archive.class', 'com/github/junrar/Archive$*.class', 'com/github/junrar/unpack/ComprDataIO.class', 'com/github/junrar/unpack/ComprDataIO$*.class', 'META-INF/MANIFEST.MF', 'META-INF/versions/**', 'module-info.class'
+    }
+}
+
 dependencies {
     implementation 'org.apache.commons:commons-compress:1.27.1'
     implementation 'org.tukaani:xz:1.10'
     implementation 'net.lingala.zip4j:zip4j:2.11.5'
-    implementation 'com.github.junrar:junrar:7.5.5'
+    junrarRaw 'com.github.junrar:junrar:8.1.2'
+    implementation files(junrarPatched)
+    implementation 'org.slf4j:slf4j-api:2.0.17'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
 }

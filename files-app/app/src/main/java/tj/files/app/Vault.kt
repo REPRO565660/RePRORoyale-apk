@@ -84,12 +84,12 @@ class Vault(private val c: Context) {
             // Оригинал удаляем только после записи шифрованной копии и списка.
             index.put(JSONObject().put("id", id).put("n", f.name).put("from", f.absolutePath).put("s", f.length()).put("m", System.currentTimeMillis()))
             save(index)
-            f.delete()
+            if (f.delete()) Labels.removed(f)
             n++
             progress((i + 1) * 100 / files.size, f.name)
         }
         // Папки убираем, только если в них ничего не осталось.
-        paths.map(::File).filter { it.isDirectory }.forEach { d -> d.walkBottomUp().filter { it.isDirectory }.forEach { it.delete() } }
+        paths.map(::File).filter { it.isDirectory }.forEach { d -> d.walkBottomUp().filter { it.isDirectory }.forEach { if (it.delete()) Labels.removed(it) } }
         return n
     }
 

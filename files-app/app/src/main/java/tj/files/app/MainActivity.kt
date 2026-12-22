@@ -33,7 +33,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import com.github.junrar.exception.UnsupportedRarV5Exception
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -74,6 +73,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Labels.init(this)
         web = WebView(this)
         val box = android.widget.FrameLayout(this).apply { addView(web, -1, -1) }
         setContentView(box)
@@ -180,6 +180,7 @@ class MainActivity : Activity() {
         return try {
             when (val path = u.path ?: "/") {
                 "/raw" -> File(u.getQueryParameter("p")!!).let { WebResourceResponse(Fs.mime(it.name), null, it.inputStream()) }
+                "/zip" -> WebResourceResponse(Fs.mime(u.getQueryParameter("e")!!.substringAfterLast('/')), null, ByteArrayInputStream(Archives.entry(File(u.getQueryParameter("p")!!), u.getQueryParameter("e")!!) ?: return none()))
                 "/thumb" -> image(u.getQueryParameter("p")!!, u.getQueryParameter("s")?.toIntOrNull()?.coerceIn(32, 1024) ?: 192)
                 "/pdf" -> pdfPage(u.getQueryParameter("p")!!, u.getQueryParameter("i")!!.toInt(), u.getQueryParameter("w")!!.toInt().coerceIn(200, 2000))
                 else -> {
@@ -284,6 +285,10 @@ class MainActivity : Activity() {
             "roots" -> Fs.roots(this@MainActivity)
             "list" -> Fs.list(o.getString("p"), o.optBoolean("hidden"))
             "watch" -> { watch(arr(o.getJSONArray("ps"))); true }
+            "zipNames" -> JSONArray(Archives.names(File(o.getString("p"))))
+            "labels" -> Labels.all()
+            "labelCounts" -> Labels.counts()
+            "labelSet" -> { Labels.set(arr(o.getJSONArray("ps")), o.getInt("c")); true }
             "exists" -> File(o.getString("p")).exists()
             "item" -> Fs.item(File(o.getString("p")))
             "mkdir" -> newItem(o) { it.mkdirs() }
@@ -364,7 +369,6 @@ class MainActivity : Activity() {
                     val cls = e.javaClass.simpleName
                     cb(id, JSONObject().put("t", "err").put("err", when {
                         e is InterruptedException -> "cancelled"
-                        e is UnsupportedRarV5Exception -> "rar5"
                         cls.contains("Password", true) || msg.contains("password", true) || cls.contains("Crypt") -> "password"
                         else -> msg.ifEmpty { cls }
                     }))
@@ -406,6 +410,8 @@ class MainActivity : Activity() {
                     check(n == ps.size) { "Удалено $n из ${ps.size}" }
                     n
                 }
+                "oldDoc" -> OldOffice.read(File(o.getString("p")))
+                "labeled" -> Labels.items(o.getInt("c"))
                 "clean" -> Cleaner.scan(c, progress, stop)
                 "archList" -> Archives.list(o.getString("p"), o.pwd())
                 "extract" -> {
@@ -415,7 +421,7 @@ class MainActivity : Activity() {
                     JSONObject().put("n", n).put("dst", dst)
                 }
                 "compress" -> Archives.create(ps, o.getString("target"), o.getString("fmt"), o.optInt("level", 5), o.pwd(), o.optInt("split", 0), progress, stop).path.also { Fs.scan(c, listOf(it)) }
-                "test" -> Archives.test(o.getString("p"), o.pwd())
+                "test" -> Archives.test(o.getString("p"), o.pwd(), progress, stop)
                 "vaultAdd" -> vault.add(ps, progress, stop).also { Fs.scan(c, ps) }
                 "vaultExport" -> arr(o.getJSONArray("ids")).map { vault.export(it, o.optString("dst").ifEmpty { null }) }.also { Fs.scan(c, it) }.let { JSONArray(it) }
                 else -> error("unknown task $m")
