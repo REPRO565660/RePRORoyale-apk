@@ -1,0 +1,189 @@
+package tj.files.app
+
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Environment
+import android.os.StatFs
+import android.os.storage.StorageManager
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+
+typealias Progress = (Int, String) -> Unit
+
+/** Работа с файлами: списки, категории, копирование, переименование. */
+object Fs {
+    val ROOT: File = Environment.getExternalStorageDirectory()
+    private val DOCS = listOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt", "ods", "odp", "csv", "epub", "fb2", "md", "djvu")
+    private val ARCH = listOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst")
+    private val TEXT = setOf("xml", "srt", "log", "ini", "csv", "cfg", "py", "md", "kt", "js", "json", "java")
+    private val FILES = MediaStore.Files.getContentUri("external")
+
+    fun ext(name: String) = name.substringAfterLast('.', "").lowercase()
+
+    fun mime(name: String): String = when (val e = ext(name)) {
+        "7z" -> "application/x-7z-compressed"
+        "apk" -> "application/vnd.android.package-archive"
+        "rar" -> "application/vnd.rar"
+        in TEXT -> "text/plain"
+        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(e) ?: "application/octet-stream"
+    }
+
+    fun item(f: File): JSONObject = JSONObject().put("n", f.name).put("p", f.absolutePath).put("d", f.isDirectory).put("m", f.lastModified()).apply {
+        if (f.isDirectory) put("c", f.list()?.size ?: 0) else put("s", f.length())
+    }
+
+    fun list(path: String, hidden: Boolean): JSONObject {
+        val dir = File(path)
+        val out = JSONArray()
+        dir.listFiles()?.filter { hidden || !it.isHidden }?.forEach { out.put(item(it)) }
+        return JSONObject().put("path", dir.absolutePath).put("items", out).put("ok", dir.canRead())
+    }
+
+    fun roots(c: Context): JSONArray {
+        val out = JSONArray()
+        for (v in c.getSystemService(StorageManager::class.java).storageVolumes) {
+            val d = v.directory ?: continue
+            val s = runCatching { StatFs(d.path) }.getOrNull() ?: continue
+            out.put(JSONObject().put("name", if (v.isPrimary) "internal" else v.getDescription(c) ?: "SD").put("path", d.absolutePath)
+                .put("total", s.totalBytes).put("free", s.availableBytes).put("primary", v.isPrimary))
+        }
+        return out
+    }
+
+    private fun byExt(l: List<String>) = l.joinToString(" OR ") { "_data LIKE ?" } to l.map { "%.$it" }.toTypedArray()
+
+    private fun selection(cat: String): Pair<String, Array<String>> = when (cat) {
+        "image" -> "media_type=1" to emptyArray()
+        "audio" -> "media_type=2" to emptyArray()
+        "video" -> "media_type=3" to emptyArray()
+        "doc" -> byExt(DOCS)
+        "archive" -> byExt(ARCH)
+        "apk" -> byExt(listOf("apk", "apks", "xapk"))
+        "download" -> "_data LIKE ?" to arrayOf(File(ROOT, "Download").absolutePath + "/%")
+        else -> "1=1" to emptyArray()
+    }
+
+    private fun media(c: Context, where: String, args: Array<String>, limit: Int): JSONArray {
+        val out = JSONArray()
+        c.contentResolver.query(FILES, arrayOf("_data", "_size", "date_modified"), where, args, "date_modified DESC")?.use {
+            while (it.moveToNext() && out.length() < limit) {
+                val p = it.getString(0) ?: continue
+                val f = File(p)
+                // База MediaStore может отставать, поэтому удалённые файлы пропускаем.
+                if (f.isFile) out.put(JSONObject().put("n", f.name).put("p", p).put("d", false).put("s", it.getLong(1)).put("m", it.getLong(2) * 1000))
+            }
+        }
+        return out
+    }
+
+    fun category(c: Context, cat: String): JSONArray {
+        val (w, a) = selection(cat)
+        return media(c, "($w) AND _size>0 AND _data NOT LIKE ?", a + "%/.FMTrash/%", 3000)
+    }
+
+    fun recent(c: Context): JSONArray =
+        media(c, "date_modified>? AND _size>0 AND _data NOT LIKE ?", arrayOf((System.currentTimeMillis() / 1000 - 30L * 86400).toString(), "%/.%"), 300)
+
+    fun stats(c: Context): JSONObject {
+        val out = JSONObject()
+        for (cat in listOf("image", "video", "audio", "doc", "archive", "apk")) {
+            val (w, a) = selection(cat)
+            var size = 0L
+            var n = 0
+            c.contentResolver.query(FILES, arrayOf("_size"), "($w) AND _size>0 AND _data NOT LIKE ?", a + "%/.FMTrash/%", null)?.use {
+                while (it.moveToNext()) { size += it.getLong(0); n++ }
+            }
+            out.put(cat, JSONObject().put("size", size).put("count", n))
+        }
+        return out
+    }
+
+    fun uniqueTarget(dir: File, name: String): File {
+        var f = File(dir, name)
+        val e = if (name.lastIndexOf('.') > 0) "." + name.substringAfterLast('.') else ""
+        val b = name.removeSuffix(e)
+        var i = 1
+        while (f.exists()) f = File(dir, "$b (${i++})$e")
+        return f
+    }
+
+    fun totalSize(f: File): Long = if (f.isDirectory) f.listFiles()?.sumOf { totalSize(it) } ?: 0L else f.length()
+    fun countFiles(f: File): Int = if (f.isDirectory) f.listFiles()?.sumOf { countFiles(it) } ?: 0 else 1
+
+    fun copyStream(i: InputStream, o: OutputStream, onBytes: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }) {
+        val b = ByteArray(131072)
+        while (true) {
+            if (cancelled()) throw InterruptedException("cancelled")
+            val n = i.read(b)
+            if (n < 0) return
+            o.write(b, 0, n)
+            onBytes(n.toLong())
+        }
+    }
+
+    fun copy(src: File, dstDir: File, move: Boolean, onBytes: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }): File {
+        val s = src.canonicalPath
+        val d = dstDir.canonicalPath
+        check(d != s && !d.startsWith("$s/")) { "Нельзя скопировать папку в саму себя" }
+        if (move && src.canonicalFile.parentFile?.path == d) return src // уже на месте
+        val target = uniqueTarget(dstDir, src.name)
+        if (move && src.renameTo(target)) { onBytes(totalSize(target)); return target }
+        if (src.isDirectory) {
+            check(target.mkdirs()) { "Не удалось создать папку ${target.name}" }
+            src.listFiles()?.forEach { copy(it, target, move, onBytes, cancelled) }
+            if (move) src.delete()
+        } else {
+            try {
+                src.inputStream().use { i -> target.outputStream().use { o -> copyStream(i, o, onBytes, cancelled) } }
+            } catch (e: Throwable) {
+                target.delete() // не оставляем недописанный файл
+                throw e
+            }
+            target.setLastModified(src.lastModified())
+            if (move) src.delete()
+        }
+        return target
+    }
+
+    fun deleteRec(f: File): Boolean {
+        if (f.isDirectory) f.listFiles()?.forEach { deleteRec(it) }
+        return f.delete()
+    }
+
+    /** Переименовать один или несколько файлов. При любой ошибке все имена возвращаются назад. */
+    fun rename(items: List<Pair<File, String>>): List<File> {
+        val moves = items.map { (f, n) ->
+            check(n.isNotBlank() && '/' !in n && n != "." && n != "..") { "Недопустимое имя: $n" }
+            f to File(f.parentFile, n)
+        }
+        val from = moves.map { it.first.path.lowercase() }.toSet()
+        check(moves.map { it.second.path.lowercase() }.toSet().size == moves.size) { "exists" }
+        moves.forEach { (_, t) -> check(!t.exists() || t.path.lowercase() in from) { "exists" } }
+        // Через временные имена: так «1→2, 2→3» и смена регистра букв не конфликтуют.
+        val tag = System.nanoTime().toString(36)
+        val temps = moves.mapIndexed { i, (f, _) -> File(f.parentFile, ".fm_${tag}_$i") }
+        val done = ArrayList<Pair<File, File>>()
+        fun step(a: File, b: File) {
+            if (!a.renameTo(b)) {
+                done.asReversed().forEach { (x, y) -> y.renameTo(x) }
+                error("Не удалось переименовать ${a.name}")
+            }
+            done.add(a to b)
+        }
+        moves.forEachIndexed { i, m -> step(m.first, temps[i]) }
+        moves.forEachIndexed { i, m -> step(temps[i], m.second) }
+        return moves.map { it.second }
+    }
+
+    fun scan(c: Context, paths: List<String>) {
+        if (paths.isNotEmpty()) MediaScannerConnection.scanFile(c, paths.toTypedArray(), null, null)
+    }
+
+    /** Для папки MediaStore надо сообщить о каждом файле внутри. */
+    fun tree(f: File): List<String> = f.walkTopDown().take(3000).map { it.path }.toList()
+}

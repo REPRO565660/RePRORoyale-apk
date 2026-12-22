@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// Ключ подписи не хранится в репозитории: путь и пароли берутся из keystore.properties.
+def ks = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'tj.files.app'
+    compileSdk 35
+    defaultConfig {
+        // Отдельный id: версия 2 ставится рядом с 1.0, поэтому «Сейф» старой версии не теряется.
+        applicationId 'tj.files.app2'
+        minSdk 30
+        targetSdk 35
+        versionCode 20
+        versionName '2.0'
+    }
+    signingConfigs {
+        if (ksFile.exists()) release {
+            storeFile file(ks['storeFile'])
+            storePassword ks['storePassword']
+            keyAlias ks['keyAlias']
+            keyPassword ks['keyPassword']
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (ksFile.exists()) signingConfig signingConfigs.release } }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    lint { disable 'ScopedStorage', 'OldTargetApi', 'GradleDependency' }
+    testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = '2g'; testLogging { events 'passed', 'failed'; exceptionFormat 'full' } } } }
+}
+
+dependencies {
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+    implementation 'org.tukaani:xz:1.10'
+    implementation 'net.lingala.zip4j:zip4j:2.11.5'
+    implementation 'com.github.junrar:junrar:7.5.5'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
