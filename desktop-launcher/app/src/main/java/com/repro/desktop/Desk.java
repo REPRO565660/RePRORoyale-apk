@@ -292,7 +292,7 @@ public final class Desk extends Activity {
         if (clock == null) return;
         Date n = new Date(); clock.setText(new SimpleDateFormat("HH:mm", Locale.ROOT).format(n)); date.setText(new SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(n));
         int lv = getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        batt.setText(lv + "%" + (getSystemService(BatteryManager.class).isCharging() ? " +" : ""));
+        batt.setText(lv < 0 || lv > 100 ? "" : lv + "%" + (getSystemService(BatteryManager.class).isCharging() ? " +" : ""));
         ConnectivityManager cm = getSystemService(ConnectivityManager.class); net.setImageDrawable(new Ico(cm.getActiveNetwork() != null ? "wifi" : "nowifi", U.FG));
     }
     private void exit() { for (Win w : new ArrayList<>(wins)) if (!w.app.canClose()) return; outside.clear(); finishAndRemoveTask(); }
@@ -348,7 +348,7 @@ public final class Desk extends Activity {
         dialog(title, e, "Готово", ok, "Отмена", (Runnable) () -> { });
         U.onEnter(e, () -> { closePanel(); ok.run(); }); e.requestFocus(); int dot = value.lastIndexOf('.'); e.setSelection(0, dot > 0 ? dot : value.length()); keyboard(e);
     }
-    void keyboard(View v) { v.post(() -> getSystemService(InputMethodManager.class).showSoftInput(v, 0)); }
+    void keyboard(View v) { v.post(() -> { v.requestFocus(); getSystemService(InputMethodManager.class).showSoftInput(v, 0); }); }
     private TextView noteView;
     void note(String s) {
         if (root == null || !ready) return; if (noteView != null) root.removeView(noteView);
@@ -382,7 +382,7 @@ public final class Desk extends Activity {
             menu(at[0], at[1], "Выйти из рабочего стола", (Runnable) this::exit, "Свернуть все окна", (Runnable) this::showDesktop, "Перезапустить рабочий стол", (Runnable) this::restart, "Настройки телефона", (Runnable) () -> go(new Intent(Settings.ACTION_SETTINGS))); }); b.addView(pw, U.lp(36, 34));
         l.addView(b, U.lp(U.M, U.W, 0, 6, 0, 0));
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.min(U.d(460), lastW - U.d(12)), Math.min(U.d(470), lastH - barH - U.d(12)), Gravity.BOTTOM | Gravity.START); p.leftMargin = U.d(6); p.bottomMargin = barH + U.d(6);
-        panel(l, p); if (getResources().getConfiguration().keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS) q.requestFocus();
+        panel(l, p); if (getResources().getConfiguration().keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS) q.post(q::requestFocus);
     }
     private void restart() { for (Win w : new ArrayList<>(wins)) if (!w.app.canClose()) return; for (Win w : new ArrayList<>(wins)) w.forceClose(); recreate(); }
     private void tiles(LinearLayout out, String head, List<Item> l) {
@@ -417,7 +417,7 @@ public final class Desk extends Activity {
         slider(l, "sound", "Громкость", U.seek(this, am.getStreamMaxVolume(st), am.getStreamVolume(st), v -> { try { am.setStreamVolume(st, v, 0); } catch (SecurityException e) { note("Сейчас включён режим «Не беспокоить»"); } }));
         float br = getWindow().getAttributes().screenBrightness;
         slider(l, "sun", "Яркость", U.seek(this, 100, br < 0 ? 60 : (int) (br * 100), v -> { WindowManager.LayoutParams a = getWindow().getAttributes(); a.screenBrightness = Math.max(.02f, v / 100f); getWindow().setAttributes(a); }));
-        LinearLayout b = U.row(this); b.addView(U.text(this, "Заряд " + batt.getText(), 12, U.FG2), U.grow(U.W)); b.addView(U.iconBtn(this, "gear", "Настройки", () -> open("settings", null)), U.lp(34, 32)); l.addView(b, U.lp(U.M, U.W, 0, 6, 0, 0));
+        LinearLayout b = U.row(this); b.addView(U.text(this, batt.length() == 0 ? "" : "Заряд " + batt.getText(), 12, U.FG2), U.grow(U.W)); b.addView(U.iconBtn(this, "gear", "Настройки", () -> open("settings", null)), U.lp(34, 32)); l.addView(b, U.lp(U.M, U.W, 0, 6, 0, 0));
         panel(l, corner(320));
     }
     private void slider(LinearLayout l, String ic, String name, SeekBar s) {

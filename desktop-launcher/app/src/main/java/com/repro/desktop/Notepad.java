@@ -24,7 +24,7 @@ final class Notepad extends App {
         status = U.text(d, "", 12, U.FG2); status.setPadding(U.d(10), U.d(5), U.d(10), U.d(6)); l.addView(status, U.lp(U.M, U.W)); return l;
     }
     @Override void opened() {
-        info(); if (file == null) { t.requestFocus(); return; }
+        info(); if (file == null) { t.post(t::requestFocus); return; }
         loading = true; File f = file; t.setEnabled(false);
         U.bg(() -> { String s = null, err = null; try { if (f.length() > 2_000_000) throw new IOException("Файл больше 2 МБ, для блокнота это слишком много"); byte[] x = java.nio.file.Files.readAllBytes(f.toPath()); try { s = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(x)).toString(); } catch (CharacterCodingException e) { s = new String(x, "windows-1251"); } if (s.indexOf('\0') >= 0) throw new IOException("Это не текстовый файл"); } catch (IOException e) { err = e.getMessage(); }
             String r = s, q = err; U.ui(() -> { t.setEnabled(true); if (q != null) { d.note("Не открылось. " + q); file = null; } else t.setText(r); loading = false; dirty = false; info(); }); });
