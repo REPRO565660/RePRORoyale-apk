@@ -74,6 +74,8 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Labels.init(this)
+        Net.init(this)
+        PlayerService.onState = { s -> js("window.onPlayer&&onPlayer(${s ?: "null"})") }
         web = WebView(this)
         val box = android.widget.FrameLayout(this).apply { addView(web, -1, -1) }
         setContentView(box)
@@ -108,7 +110,7 @@ class MainActivity : Activity() {
         if (b == null) handleIntent(intent)
         web.loadUrl("https://app.local/index.html")
         contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, media)
-        io.execute { vault.clearTemp(); if (Environment.isExternalStorageManager()) Trash.purgeOld() }
+        io.execute { vault.clearTemp(); Net.cache(this).deleteRecursively(); if (Environment.isExternalStorageManager()) Trash.purgeOld() }
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); handleIntent(i) }
@@ -121,10 +123,11 @@ class MainActivity : Activity() {
 
     override fun onPause() { super.onPause(); watchers.forEach { it.stopWatching() } }
 
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) io.execute { File(cacheDir, "incoming").listFiles()?.filter { it.path != pending && System.currentTimeMillis() - it.lastModified() > 86400000L }?.forEach { it.delete() } } }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) io.execute { File(cacheDir, "incoming").listFiles()?.filter { it.path != pending && it.path != PlayerService.state?.optString("p") && System.currentTimeMillis() - it.lastModified() > 86400000L }?.forEach { it.delete() } } }
 
     override fun onDestroy() {
         contentResolver.unregisterContentObserver(media)
+        PlayerService.onState = null
         watchers.forEach { it.stopWatching() }
         main.removeCallbacksAndMessages(null)
         cancels.values.forEach { it.set(true) }
@@ -136,6 +139,45 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { web.evaluateJavascript("window.goBack?goBack():false") { if (it != "true") moveTaskToBack(true) } }
+
+    // ---------- Выбор картинки или темы ----------
+    private var picking = ""
+    private fun pick(what: String) {
+        picking = what
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (what == "pack") "*/*" else "image/*"), null), 5)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, res: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(code, res, data)
+        val u = data?.data ?: return
+        if (code != 5 || res != RESULT_OK) return
+        val what = picking
+        io.execute {
+            val r = runCatching {
+                if (what == "pack") {
+                    val t = File.createTempFile("pack", ".zip", cacheDir)
+                    try { contentResolver.openInputStream(u)!!.use { i -> t.outputStream().use { Fs.copyStream(i, it) } }; Icons.importPack(this, t) } finally { t.delete() }
+                } else {
+                    val b = contentResolver.openInputStream(u)!!.use { i -> val o = ByteArrayOutputStream(); Fs.copyStream(i, o, { check(o.size() < (40 shl 20)) { "big" } }); o.toByteArray() }
+                    if (what == "shortcut") shortcut(Icons.decode(b)) else Icons.set(this, what, b)
+                    1
+                }
+            }
+            js("window.onIcons&&onIcons(${JSONObject.quote(what)},${r.getOrDefault(0)},${JSONObject.quote(r.exceptionOrNull()?.message ?: "")})")
+        }
+    }
+
+    /** Ярлык программы на рабочем столе с картинкой пользователя. */
+    private fun shortcut(b: Bitmap) {
+        val sm = getSystemService(android.content.pm.ShortcutManager::class.java)
+        check(sm.isRequestPinShortcutSupported) { "noShortcut" }
+        val i = android.content.pm.ShortcutInfo.Builder(this, "own" + System.currentTimeMillis()).setShortLabel("Файлы").setIcon(android.graphics.drawable.Icon.createWithBitmap(b))
+            .setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN)).build()
+        main.post { runCatching { sm.requestPinShortcut(i, null) } }
+    }
 
     private fun js(code: String) { main.post { web.evaluateJavascript(code, null) } }
     private fun cb(id: String, o: JSONObject) = js("FMcb(${JSONObject.quote(id)},$o)")
@@ -181,6 +223,7 @@ class MainActivity : Activity() {
             when (val path = u.path ?: "/") {
                 "/raw" -> File(u.getQueryParameter("p")!!).let { WebResourceResponse(Fs.mime(it.name), null, it.inputStream()) }
                 "/zip" -> WebResourceResponse(Fs.mime(u.getQueryParameter("e")!!.substringAfterLast('/')), null, ByteArrayInputStream(Archives.entry(File(u.getQueryParameter("p")!!), u.getQueryParameter("e")!!) ?: return none()))
+                "/icon" -> WebResourceResponse("image/png", null, Icons.file(this, u.getQueryParameter("k")!!).inputStream())
                 "/thumb" -> image(u.getQueryParameter("p")!!, u.getQueryParameter("s")?.toIntOrNull()?.coerceIn(32, 1024) ?: 192)
                 "/pdf" -> pdfPage(u.getQueryParameter("p")!!, u.getQueryParameter("i")!!.toInt(), u.getQueryParameter("w")!!.toInt().coerceIn(200, 2000))
                 else -> {
@@ -302,6 +345,22 @@ class MainActivity : Activity() {
             "readText" -> File(o.getString("p")).let { check(it.length() <= 2000000) { "big" }; it.readText() }
             "writeText" -> { File(o.getString("p")).writeText(o.getString("t")); true }
             "open" -> ui { Opener.open(this@MainActivity, o.getString("p"), o.optBoolean("chooser")) }
+            "music" -> ui {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(0).getBoolean("asked", false)) {
+                    getPreferences(0).edit().putBoolean("asked", true).apply()
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+                }
+                PlayerService.play(this@MainActivity, arr(o.getJSONArray("ps")), o.optInt("i"))
+            }
+            "player" -> PlayerService.state
+            "playerDo" -> ui { PlayerService.send(this@MainActivity, o.getString("a"), o.optString("v")) }
+            "icons" -> Icons.all(this@MainActivity)
+            "iconPick" -> ui { pick(o.getString("k")) }
+            "iconReset" -> { Icons.reset(this@MainActivity, o.optString("k").ifEmpty { null }); true }
+            "netAll" -> Net.all()
+            "netSave" -> Net.save(o)
+            "netTrust" -> { Net.trust(o.getString("id"), o.getString("cert")); true }
+            "netRemove" -> { Net.remove(o.getString("id")); true }
             "play" -> ui { startActivity(Intent(this@MainActivity, PlayerActivity::class.java).putExtra("p", o.getString("p"))) }
             "share" -> ui { Opener.share(this@MainActivity, arr(o.getJSONArray("ps"))) }
             "pdfInfo" -> pdf(o.getString("p")) { r -> JSONArray().apply { for (i in 0 until r.pageCount) r.openPage(i).use { put(it.height.toDouble() / it.width) } } }
@@ -379,6 +438,8 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun cancel(id: String) { cancels[id]?.set(true) }
 
+        private fun net(o: JSONObject) = o.getJSONArray("items").let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { Net.NetFile(it.getString("p"), it.optBoolean("d"), it.optLong("s")) } } }
+
         private fun work(m: String, o: JSONObject, progress: Progress, stop: () -> Boolean): Any {
             val c = this@MainActivity
             val ps = o.optJSONArray("ps")?.let(::arr) ?: emptyList()
@@ -412,6 +473,23 @@ class MainActivity : Activity() {
                 }
                 "oldDoc" -> OldOffice.read(File(o.getString("p")))
                 "labeled" -> Labels.items(o.getInt("c"))
+                "organize" -> {
+                    val g = o.getJSONArray("groups").let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { it.getString("name") to arr(it.getJSONArray("ps")) } } }
+                    Fs.organize(File(o.getString("dir")), g, progress, stop).also { r -> r.getJSONArray("moves").let { m -> Fs.scan(c, (0 until m.length()).flatMap { arr(m.getJSONArray(it)) }) } }
+                }
+                "organizeUndo" -> {
+                    val mv = o.getJSONArray("moves").let { a -> (0 until a.length()).map { i -> arr(a.getJSONArray(i)) } }
+                    Fs.organizeUndo(mv.map { File(it[0]) to File(it[1]) }, arr(o.getJSONArray("made")).map(::File)).also { Fs.scan(c, mv.flatten()) }.size
+                }
+                "iconPack" -> Icons.importPack(c, File(o.getString("p")))
+                "netList" -> Net.list(o.getString("id"), o.optString("p"))
+                "netMkdir" -> { Net.mkdir(o.getString("id"), o.getString("p"), o.getString("name")); true }
+                "netRename" -> { Net.rename(o.getString("id"), o.getString("p"), o.getString("name")); true }
+                "netDelete" -> Net.delete(o.getString("id"), net(o), progress, stop)
+                "netGet" -> Net.get(o.getString("id"), net(o), File(o.getString("dst")), progress, stop).also { l -> Fs.scan(c, l.flatMap { Fs.tree(it) }) }.size
+                "netPut" -> Net.put(o.getString("id"), ps.map(::File), o.getString("dst"), progress, stop)
+                "netOpen" -> Net.fetch(c, o.getString("id"), net(o).first(), progress, stop)
+                "netFind" -> Net.find(WifiService.ip(c), progress, stop)
                 "clean" -> Cleaner.scan(c, progress, stop)
                 "archList" -> Archives.list(o.getString("p"), o.pwd())
                 "extract" -> {

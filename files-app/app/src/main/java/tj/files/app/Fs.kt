@@ -190,6 +190,40 @@ object Fs {
         return moves.map { it.second }
     }
 
+    /** Разложить файлы папки по вложенным папкам. Возвращает, что куда попало, чтобы это можно было отменить. */
+    fun organize(dir: File, groups: List<Pair<String, List<String>>>, progress: Progress, stop: () -> Boolean): JSONObject {
+        val moves = JSONArray()
+        val made = JSONArray()
+        val all = groups.sumOf { it.second.size }.coerceAtLeast(1)
+        for ((name, ps) in groups) {
+            check(name.isNotBlank() && '/' !in name && !name.startsWith(".")) { "Недопустимое имя: $name" }
+            // Если такое имя уже занято файлом, папка получит номер.
+            val d = File(dir, name).let { if (it.isFile) uniqueTarget(dir, name) else it }
+            for (p in ps) {
+                if (stop()) return JSONObject().put("moves", moves).put("made", made) // уже перенесённое можно отменить
+                val f = File(p)
+                if (!f.isFile || f.parentFile?.path != dir.path) continue
+                if (!d.isDirectory) { check(d.mkdirs()) { "Не удалось создать папку ${d.name}" }; made.put(d.path) }
+                val t = uniqueTarget(d, f.name)
+                if (!f.renameTo(t)) continue
+                Labels.moved(f, t)
+                moves.put(JSONArray().put(p).put(t.path))
+                progress(moves.length() * 100 / all, f.name)
+            }
+        }
+        return JSONObject().put("moves", moves).put("made", made)
+    }
+
+    fun organizeUndo(moves: List<Pair<File, File>>, made: List<File>): List<File> {
+        val back = moves.mapNotNull { (from, now) ->
+            if (!now.isFile) return@mapNotNull null
+            val t = uniqueTarget(from.parentFile!!, from.name)
+            if (now.renameTo(t)) { Labels.moved(now, t); t } else null
+        }
+        made.forEach { it.delete() } // непустая папка не удалится
+        return back
+    }
+
     fun scan(c: Context, paths: List<String>) {
         if (paths.isNotEmpty()) MediaScannerConnection.scanFile(c, paths.toTypedArray(), null, null)
     }

@@ -387,7 +387,7 @@ async function openReader(p) {
   sc.onscroll = () => { if (!doc) return; at0 = sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight); clearTimeout(tm); tm = setTimeout(save, 400); };
   pg.el.querySelector('.hdr').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'back') popPage(); if (a === 'less') resize(-2); if (a === 'plus') resize(2);
-    if (a === 'more') menu([doc && !doc.sheet && { t: t('toc'), icon: 'list', fn: toc }, doc && doc.edit && { t: t('edit'), icon: 'edit', fn: () => { popPage(); openEditor(p); } }, { t: t('share'), icon: 'share', fn: () => call('share', { ps: [p] }) }, { t: t('openWith'), icon: 'openw', fn: () => call('open', { p, chooser: true }) }].filter(Boolean));
+    if (a === 'more') menu([doc && !doc.sheet && { t: t('toc'), icon: 'list', fn: toc }, doc && doc.edit && !p.includes('/cache/') && { t: t('edit'), icon: 'edit', fn: () => { popPage(); openEditor(p); } }, { t: t('share'), icon: 'share', fn: () => call('share', { ps: [p] }) }, { t: t('openWith'), icon: 'openw', fn: () => call('open', { p, chooser: true }) }].filter(Boolean));
   };
   font();
   try {

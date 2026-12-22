@@ -9,7 +9,7 @@ const store = {
 const S = {
   lang: store.get('lang', /^tg/i.test(navigator.language) ? 'tg' : 'ru'), theme: store.get('theme', 'auto'), hidden: store.get('hidden', false), useTrash: store.get('useTrash', true),
   sort: store.get('sort', 'name'), asc: store.get('asc', true), view: store.get('view', 'list'), dual: store.get('dual', false),
-  accent: store.get('accent', 'blue'), shape: store.get('shape', 'round'), startTab: store.get('startTab', 'recent'), builtin: store.get('builtin', true), favs: store.get('favs', []), readFs: store.get('readFs', 17),
+  accent: store.get('accent', 'blue'), shape: store.get('shape', 'round'), style: store.get('style', 'hyper'), startTab: store.get('startTab', 'recent'), builtin: store.get('builtin', true), favs: store.get('favs', []), readFs: store.get('readFs', 17),
   tab: 'recent', clip: null, pick: null, root: '/storage/emulated/0'
 };
 function t(k, v) { let s = (I18N[S.lang] || I18N.ru)[k]; if (s == null) s = I18N.ru[k] ?? k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; }
@@ -53,6 +53,8 @@ const vibrate = () => { try { call('vibrate'); } catch (e) { } };
 
 /* ===================== Иконки ===================== */
 const P = {
+  pause: 'M8 5v14M16 5v14', next: 'M6 5l9 7-9 7zM18 5v14', prev: 'M18 5l-9 7 9 7zM6 5v14', shuffle: 'M3 7h4l10 10h4M18 14l3 3-3 3M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3', repeat: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
+  pc: 'M4 5h16v11H4zM9 20h6M12 16v4', sortf: 'M3 6h6l2 2h4M3 6v12h7M14 13h7M14 17h7M14 21h7',
   clock: 'M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16zM12 8v4l3 2', gear: 'M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2', star: 'M12 4l2.5 5.1 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z', palette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-.6-1.300 .2-2.500 1.700-2.500H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM7.500 11v.01M10 7.500v.01M14.500 7.500v.01', play: 'M7 4l13 8-13 8z', app: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM16 13v6M13 16h6',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   clean: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z', more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -93,7 +95,7 @@ const EXT = {
 const KIND = {}; for (const k in EXT) EXT[k].split(' ').forEach(e => KIND[e] = k);
 function kindOf(n) { return KIND[extOf(n)] || (/\.(z\d\d|r\d\d|\d{3})$/i.test(n) ? 'archive' : 'other'); }
 function typeIcon(it) {
-  if (it.d) { const sp = FOLDER_SPEC[it.n]; return `<div class="fi folder">${FOLDER}</div>`; }
+  if (it.d) return folderIcon();
   const e = extOf(it.n), k = kindOf(it.n);
   const docC = { pdf: '#F2453D', doc: '#2B7CD3', docx: '#2B7CD3', xls: '#21A366', xlsx: '#21A366', csv: '#21A366', ppt: '#FF7A2F', pptx: '#FF7A2F', epub: '#8B5CF6', fb2: '#8B5CF6' };
   let color = '#B0B7C3', icon = 'doc', label = '';
@@ -104,8 +106,9 @@ function typeIcon(it) {
   else if (k === 'apk') { color = CAT.apk.c; icon = 'apk'; }
   else if (docC[e]) { color = docC[e]; label = e.toUpperCase().slice(0, 4); }
   else if (k === 'text') { color = '#8E9AAB'; icon = 'text'; }
-  const thumb = (k === 'image' || k === 'video' || k === 'apk' || k === 'audio') && it.p ? `<img loading="lazy" src="thumb?s=160&p=${encodeURIComponent(it.p)}" onerror="this.remove()">` : '';
-  return `<div class="fi" style="background:${color}">${label || ic(icon)}${thumb}</div>`;
+  const thumb = (k === 'image' || k === 'video' || k === 'apk' || k === 'audio') && it.p && !it.net ? `<img loading="lazy" src="thumb?s=160&p=${encodeURIComponent(it.p)}" onerror="this.remove()">` : '';
+  const own = myIcon(k); if (own) return `<div class="fi own">${own}${thumb}</div>`;
+  return `<div class="fi" style="--c:${color};background-color:${color}">${label || ic(icon)}${thumb}</div>`;
 }
 
 /* ===================== Тосты, листы, диалоги ===================== */
@@ -163,6 +166,7 @@ function runTask(title, m, a) {
 }
 function errMsg(e) {
   const m = e && e.message || String(e);
+  if (/^(net[A-Z]|noIcons|notImage|noShortcut|noSpace)/.test(m)) return t('e_' + m.split(':')[0]);
   return m === 'cancelled' ? t('cancelled') : m === 'password' ? t('wrongPass') : ['volume', 'memory', 'broken'].includes(m) ? t('arc_' + m) : m === 'exists' ? t('exists') : t('error') + ': ' + m;
 }
 
@@ -171,7 +175,7 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = S.theme === 'dark' || (S.theme === 'auto' && mq.matches);
   document.documentElement.classList.toggle('dark', dark);
-  document.documentElement.dataset.accent = S.accent; document.documentElement.dataset.shape = S.shape;
+  document.documentElement.dataset.accent = S.accent; document.documentElement.dataset.shape = S.shape; document.documentElement.dataset.style = S.style;
   try { call('bars', { light: !dark }); } catch (e) { }
 }
 mq.addEventListener && mq.addEventListener('change', applyTheme);
@@ -229,10 +233,25 @@ class FileList {
     const idx = e => { const n = e.target.closest('[data-i]'); return n ? +n.dataset.i : -1; };
     this.el.addEventListener('touchstart', e => {
       const i = idx(e); if (i < 0) return; long = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-      timer = setTimeout(() => { long = true; vibrate(); this.longPress(i); }, 430);
+      const it = this.items[i], can = this.o.drag && e.touches.length === 1; let held = false, keep = false, dragging = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => { long = held = true; vibrate(); keep = can && Sel.list === this && Sel.set.has(it.p); if (!keep) this.longPress(this.items.indexOf(it)); }, 430);
+      // Список после выделения рисуется заново, поэтому дальше слушаем саму нажатую деталь: события пальца приходят только ей.
+      const n = e.target, move = ev => {
+        const c = ev.touches[0], far = Math.abs(c.clientX - sx) > 8 || Math.abs(c.clientY - sy) > 8;
+        if (!held) { if (far) clearTimeout(timer); return; }
+        if (ev.cancelable) ev.preventDefault();
+        if (can && far && !dragging && Sel.list === this) dragging = Drag.start(selItems());
+        if (dragging) Drag.move(c.clientX, c.clientY);
+      }, end = ev => {
+        clearTimeout(timer); ['touchmove', 'touchend', 'touchcancel'].forEach(k => n.removeEventListener(k, k === 'touchmove' ? move : end));
+        if (dragging) { ev.preventDefault(); long = false; Drag.end(ev.type === 'touchend'); }
+        else if (held && keep && Sel.list === this) toggleSel(it.p);
+        if (held) setTimeout(() => long = false, 60);
+      };
+      n.addEventListener('touchmove', move, { passive: false }); n.addEventListener('touchend', end); n.addEventListener('touchcancel', end);
     }, { passive: true });
-    this.el.addEventListener('touchmove', e => { if (timer && (Math.abs(e.touches[0].clientX - sx) > 8 || Math.abs(e.touches[0].clientY - sy) > 8)) { clearTimeout(timer); timer = null; } }, { passive: true });
-    this.el.addEventListener('touchend', () => { clearTimeout(timer); timer = null; });
+    this.el.addEventListener('touchmove', () => { }, { passive: false }); // чтобы прокрутку можно было остановить при перетаскивании
     this.el.addEventListener('contextmenu', e => { e.preventDefault(); const i = idx(e); if (i >= 0 && !long) { long = true; this.longPress(i); setTimeout(() => long = false, 50); } });
     this.el.addEventListener('click', e => {
       if (long) { long = false; return; }
@@ -253,18 +272,68 @@ function toggleSel(p) { Sel.set.has(p) ? Sel.set.delete(p) : Sel.set.add(p); if 
 function clearSel(silent) { const l = Sel.list; Sel.list = null; Sel.set.clear(); if (l) l.render(); if (!silent) updateBars(); if (l && dirty) refreshSoon(); }
 function selItems() { return Sel.list ? Sel.list.items.filter(i => Sel.set.has(i.p)) : []; }
 
+/* ===================== Перетаскивание ===================== */
+/** Держим файл и тянем: на другую панель, на папку или на строку пути. Над папкой можно задержаться, и она откроется. */
+const Drag = {
+  its: null, x: 0, y: 0, to: null,
+  start(its) {
+    if (!its.length) return false;
+    this.its = its; this.set = new Set(its.map(i => i.p)); this.to = null; this.hover = null;
+    const g = this.g = document.createElement('div'); g.id = 'ghost'; g.innerHTML = `${typeIcon(its[0])}<b>${esc(its.length === 1 ? its[0].n : plural(its.length))}</b><small></small>`; $('#app').appendChild(g);
+    $('#app').classList.add('dragging'); this.iv = setInterval(() => this.tick(), 30); return true;
+  },
+  /** Куда попадёт файл, если отпустить здесь. */
+  target(x, y) {
+    const el = document.elementFromPoint(x, y), pe = el && el.closest('.pane'); if (!pe) return null;
+    const pn = panes.find(p => p.el === pe), cr = el.closest('.crumbs [data-p]'), row = el.closest('.scroll [data-i]'); if (!pn) return null;
+    let p = pn.path, n = pe, it = row && pn.items[+row.dataset.i], dir = false;
+    if (cr) { p = cr.dataset.p; n = cr; } else if (it && it.d && !this.set.has(it.p)) { p = it.p; n = row; dir = true; }
+    // В ту же папку и внутрь самих себя переносить нельзя.
+    if (this.its.every(i => parent(i.p) === p) || this.its.some(i => i.d && (p === i.p || p.startsWith(i.p + '/')))) return { pn, n: null, sc: pe.querySelector('.scroll') };
+    return { pn, n, p, dir, sc: pe.querySelector('.scroll') };
+  },
+  move(x, y) { this.x = x; this.y = y; this.g.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 228, x - 60))}px,${y - 74}px)`; this.look(); },
+  look() {
+    const o = this.target(this.x, this.y), key = o && o.n ? o.p + (o.dir ? '/' : '') : null;
+    $$('.drop').forEach(e => e !== (o && o.n) && e.classList.remove('drop')); if (o && o.n) o.n.classList.add('drop');
+    if (key !== this.hover) { this.hover = key; this.since = Date.now(); this.g.querySelector('small').textContent = key ? '→ ' + (o.p === S.root ? t('internal') : base(o.p)) : ''; }
+    this.to = o;
+  },
+  tick() {
+    const o = this.to; if (!o) return;
+    const r = o.sc.getBoundingClientRect(), v = this.y < r.top + 46 && this.y > r.top - 10 ? -9 : this.y > r.bottom - 46 ? 9 : 0;
+    if (v) { const was = o.sc.scrollTop; o.sc.scrollTop += v; if (o.sc.scrollTop !== was) { this.since = Date.now(); this.look(); return; } }
+    if (o.dir && Date.now() - this.since > 900) { vibrate(); const i = panes.indexOf(o.pn); setActive(i); o.pn.path = o.p; loadPane(i); updateWatch(); this.hover = null; this.look(); }
+  },
+  async end(ok) {
+    clearInterval(this.iv); this.g.remove(); $('#app').classList.remove('dragging'); $$('.drop').forEach(e => e.classList.remove('drop'));
+    const o = this.to, ps = this.its.map(i => i.p); this.its = this.to = null;
+    if (!ok || !o || !o.n) return;
+    clearSel();
+    const go = async move => { try { await runTask(t(move ? 'moveTo' : 'copyTo'), 'paste', { ps, dst: o.p, move }); toast(t(move ? 'moved' : 'copied')); } catch (e) { toast(errMsg(e)); } afterChange(); };
+    menu([{ t: t('move'), icon: 'move', fn: () => go(true) }, { t: t('copy'), icon: 'copy', fn: () => go(false) }], (ps.length === 1 ? base(ps[0]) : plural(ps.length)) + ' → ' + (o.p === S.root ? t('internal') : base(o.p)));
+  }
+};
+
 /* ===================== Нижние панели ===================== */
 function updateBars() {
   const sb = $('#selbar'), ab = $('#actbar'), nav = $('#nav');
   const topPage = pages[pages.length - 1];
+  // Полоска музыки видна там же, где нижняя панель; в просмотре на весь экран и при выборе файлов прячется.
+  const mini = !!pl && !Sel.list && !((S.clip || S.pick) && S.tab === 'files' && !topPage) && (!topPage || topPage.el.classList.contains('withnav'));
+  $('#app').classList.toggle('music', mini);
+  $('#app').classList.toggle('over', !!topPage && topPage.el.classList.contains('withnav'));
   if (Sel.list) {
     const n = Sel.set.size, all = Sel.set.size === Sel.list.items.length;
     sb.style.display = 'block'; ab.style.display = 'block'; ab.className = '';
     sb.innerHTML = `<div class="in"><button class="ib" data-a="x">${ic('close')}</button><b>${t('selected', { n })}</b><button class="tb" data-a="all">${all ? t('deselectAll') : t('selectAll')}</button></div>`;
     const one = n === 1;
-    ab.innerHTML = `<div class="in"><button data-a="share">${ic('share')}${t('share')}</button><button data-a="copy">${ic('copy')}${t('copy')}</button><button data-a="move">${ic('move')}${t('move')}</button><button data-a="del">${ic('trash')}${t('del')}</button><button data-a="more">${ic('dots')}${t('moreAct')}</button></div>`;
+    const own = Sel.list.o.actions;
+    if (own) {
+      ab.innerHTML = `<div class="in">${own().map(([a, i, l]) => `<button data-a="${a}" ${a === 'ren' && !one ? 'disabled' : ''}>${ic(i)}${t(l)}</button>`).join('')}</div>`; if (!own().length) ab.style.display = 'none';
+    } else ab.innerHTML = `<div class="in"><button data-a="share">${ic('share')}${t('share')}</button><button data-a="copy">${ic('copy')}${t('copy')}</button><button data-a="move">${ic('move')}${t('move')}</button><button data-a="del">${ic('trash')}${t('del')}</button><button data-a="more">${ic('dots')}${t('moreAct')}</button></div>`;
     sb.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'x') clearSel(); if (a === 'all') { if (all) clearSel(); else { Sel.list.items.forEach(i => Sel.set.add(i.p)); Sel.list.render(); updateBars(); } } };
-    ab.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) selAction(a); };
+    ab.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) own ? Sel.list.o.act(a, selItems()) : selAction(a); };
     $$('[data-a=share]', ab).forEach(b => b.disabled = selItems().some(i => i.d));
     return;
   }
@@ -279,6 +348,7 @@ function updateBars() {
     ab.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'x') { S.clip = null; const pk = S.pick; S.pick = null; pk && pk.cancel && pk.cancel(); updateBars(); } if (a === 'ok') doPaste(); };
   } else { ab.style.display = 'none'; }
   nav.style.display = clipBar ? 'none' : 'flex';
+  $('#app').classList.toggle('nonav', !!clipBar);
 }
 
 /* ===================== Навигация и страницы ===================== */
@@ -304,7 +374,7 @@ window.goBack = function () {
 };
 const NAV = { files: 'storage', clean: 'tools' }; // внутренние экраны и их вкладка
 function setTab(tb) {
-  S.tab = tb; closePagesAll(); clearSel(true);
+  S.tab = tb; $('#app').dataset.tab = tb; closePagesAll(); clearSel(true);
   $$('.tab').forEach(e => e.classList.toggle('on', e.id === 'tab-' + tb));
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === (NAV[tb] || tb)));
   ({ recent: renderRecent, storage: renderStorage, files: renderFiles, clean: renderClean, tools: renderTools })[tb]();
@@ -391,9 +461,8 @@ function drawStorage() {
   const known = segs.reduce((a, b) => a + b[1], 0);
   const bar = s ? segs.map(([k, v]) => `<i style="width:${pc(v)}%;background:${CAT[k].c}"></i>`).join('') + `<i style="width:${Math.max(0, pc(used - known))}%;background:#A9B1BD"></i>` : `<i style="width:${pc(used)}%;background:var(--acc)"></i>`;
   const sd = rootsCache.filter(x => !x.primary).map(x => `<button class="opt sdrow" data-p="${esc(x.path)}">${ic('sd')}<div class="meta">${esc(x.name)}<small>${fmtSize(x.total - x.free)} ${t('of')} ${fmtSize(x.total)}</small></div></button>`).join('');
-  el.innerHTML = `<button class="storin" data-p="${esc(S.root)}"><div class="row1"><div><small>${t('internal')}</small><b>${fmtSize(r.free)}</b><small>${t('free')} ${t('of')} ${fmtSize(r.total)}</small></div><div class="pct">${Math.round(pc(used))}%<small>${t('used')}</small></div></div>
-  <div class="bar">${bar}</div>
-  <div class="legend">${s ? segs.filter(x => x[1] > 0).map(([k, v]) => `<span><i style="background:${CAT[k].c}"></i>${t(k)} ${fmtSize(v)}</span>`).join('') + `<span><i style="background:#A9B1BD"></i>${t('other')}</span>` : ''}</div></button>
+  el.innerHTML = `<button class="storin" data-p="${esc(S.root)}"><div class="row1"><div><b>${fmtSize(r.free)}</b><small>${t('free')} ${t('of')} ${fmtSize(r.total)}</small></div><div class="pct">${Math.round(pc(used))}% <small>${t('used')}</small></div></div>
+  <div class="bar">${bar}</div></button>
   <div class="two"><button class="btn" data-p="${esc(S.root)}">${ic('folder')}${t('openFolders')}</button><button class="btn gray stclean">${ic('clean')}${t('clean')}</button></div>${sd}`;
   el.querySelector('.stclean').onclick = () => setTab('clean');
   $$('[data-p]', el).forEach(b => b.onclick = () => openPath(b.dataset.p, 0));
@@ -402,13 +471,14 @@ function drawStorage() {
 function drawFavs() {
   const el = $('#favs'); if (!el) return;
   const l = S.favs.filter(p => { try { return call('exists', { p }); } catch (e) { return false; } });
-  el.innerHTML = `<div class="sec">${t('favs')}</div>` + (l.length ? `<div class="favs">${l.map(p => `<button data-p="${esc(p)}"><div class="fi folder">${FOLDER}</div><span>${esc(p === S.root ? t('internal') : base(p))}</span></button>`).join('')}</div>` : `<div class="hint">${t('favHint')}</div>`);
+  el.innerHTML = (l.length ? `<div class="sec">${t('favs')}</div><div class="favs">${l.map(p => `<button data-p="${esc(p)}">${folderIcon()}<span>${esc(p === S.root ? t('internal') : base(p))}</span></button>`).join('')}</div>` : '');
   el.onclick = e => { const b = e.target.closest('[data-p]'); if (b) openPath(b.dataset.p, 0); };
 }
 function drawLabels() {
   const el = $('#labels'); if (!el) return;
   let n = []; try { n = call('labelCounts'); } catch (e) { }
-  el.innerHTML = `<div class="sec">${t('labels')}</div>` + (n.some(x => x) ? `<div class="lchips">${LABELS.map((c, i) => n[i] ? `<button data-c="${i + 1}"><i class="lb" style="background:${c}"></i>${t('labelV')[i]}<small>${n[i]}</small></button>` : '').join('')}</div>` : `<div class="hint">${t('labelHint')}</div>`);
+  // Пока нет ни избранного, ни меток, хватает одной строки подсказки.
+  el.innerHTML = (n.some(x => x) ? `<div class="sec">${t('labels')}</div><div class="lchips">${LABELS.map((c, i) => n[i] ? `<button data-c="${i + 1}"><i class="lb" style="background:${c}"></i>${t('labelV')[i]}<small>${n[i]}</small></button>` : '').join('')}</div>` : $('#favs').childElementCount ? '' : `<div class="hint small">${t('emptyHint')}</div>`);
   el.onclick = e => { const b = e.target.closest('[data-c]'); if (b) openCategory('label', +b.dataset.c); };
 }
 function toggleFav(p) { const on = !S.favs.includes(p); S.favs = on ? [...S.favs, p] : S.favs.filter(x => x !== p); store.set('favs', S.favs); toast(t(on ? 'favAdded' : 'favRemoved')); }
@@ -466,7 +536,7 @@ function renderFiles() {
   for (const i of [0, 1]) {
     const pe = $('#pane' + i), pn = panes[i];
     pn.el = pe;
-    pn.list = new FileList(pe.querySelector('.scroll'), { onOpen: (it, all) => { setActive(i); it.d ? openPath(it.p, i) : openItem(it, all); } });
+    pn.list = new FileList(pe.querySelector('.scroll'), { drag: true, onOpen: (it, all) => { setActive(i); it.d ? openPath(it.p, i) : openItem(it, all); } });
     pe.addEventListener('touchstart', () => setActive(i), { passive: true });
     pe.addEventListener('mousedown', () => setActive(i));
     pe.querySelector('.bar2').onclick = e => { if (e.target.closest('[data-a=sort]')) sortMenu(); };
@@ -508,6 +578,8 @@ function filesMenu() {
   menu([
     { t: t(S.favs.includes(cur) ? 'favDel' : 'favAdd'), icon: 'star', fn: () => toggleFav(cur) },
     { t: t('newFolder'), icon: 'folder', fn: () => mkFolder() },
+    { t: t('sfTitle'), icon: 'sortf', fn: () => sortFolder(cur) },
+    ...(store.get('lastSort', null)?.dir === cur ? [{ t: t('sfUndo'), icon: 'restore', fn: undoSort }] : []),
     { t: S.view === 'list' ? t('viewGrid') : t('viewList'), icon: S.view === 'list' ? 'grid' : 'list', fn: () => { S.view = S.view === 'list' ? 'grid' : 'list'; store.set('view', S.view); panes.forEach(p => p.list && (p.list.key = null)); reloadPanes(); } },
     { t: t('sort'), icon: 'sort', fn: sortMenu },
     { t: t('showHidden'), icon: 'eye', v: S.hidden ? '✓' : '', fn: () => { S.hidden = !S.hidden; store.set('hidden', S.hidden); reloadPanes(); } },
@@ -551,6 +623,7 @@ async function selAction(a) {
     items.push({ t: t('compress'), icon: 'zip', fn: () => compressDialog(ps) });
     if (one && !one.d && kindOf(one.n) === 'archive') items.push({ t: t('extract'), icon: 'extract', fn: () => extractFlow(one.p) });
     if (one && !one.d) items.push({ t: t('openWith'), icon: 'openw', fn: () => call('open', { p: one.p, chooser: true }) });
+    items.push({ t: t('netTo'), icon: 'pc', fn: () => { S.netSend = ps; openNet(); } });
     items.push({ t: t('toVault'), icon: 'lock', fn: () => toVault(ps) });
     if (one) items.push({ t: t('copyPath'), icon: 'link', fn: () => { call('copyText', { t: one.p }); toast(t('copied')); } });
     if (one) items.push({ t: t('props'), icon: 'info', fn: () => props(one) });
@@ -615,7 +688,9 @@ function openItem(it, all) {
   if (k === 'archive' && !/\.(apks|xapk|jar)$/i.test(it.n)) return openArchive(it.p);
   if (k === 'image' && !/\.svg$/i.test(it.n)) return openViewer((all || [it]).filter(x => !x.d && kindOf(x.n) === 'image'), it.p);
   if (k === 'text' && (it.s || 0) < 2e6) return openEditor(it.p);
-  if (S.builtin && (k === 'video' || k === 'audio')) { call('play', { p: it.p }); return; }
+  if (extOf(it.n) === 'mtz') return importPackFile(it.p);
+  if (S.builtin && k === 'audio') { playMusic(it, all); return; }
+  if (S.builtin && k === 'video') { call('play', { p: it.p }); return; }
   if (S.builtin && extOf(it.n) === 'pdf') return openPdf(it.p);
   try { call('open', { p: it.p }); } catch (e) { toast(errMsg(e)); }
 }
@@ -625,7 +700,7 @@ window.openPending = () => {
   let p = null; try { p = call('pending'); } catch (e) { }
   if (!p) return;
   closePagesAll(); const it = call('item', { p }), k = kindOf(it.n);
-  if (k === 'video' || k === 'audio') call('play', { p }); else if (extOf(it.n) === 'pdf') openPdf(p); else openItem(it, [it]);
+  if (k === 'audio') playMusic(it); else if (k === 'video') call('play', { p }); else if (extOf(it.n) === 'pdf') openPdf(p); else openItem(it, [it]);
 };
 window.openFailed = () => toast(t('openFail'));
 
@@ -1033,13 +1108,13 @@ async function doClean() {
 /* ===================== Инструменты ===================== */
 function renderTools() {
   const el = $('#tab-tools');
-  el.innerHTML = head(t('tools')) + `<div class="tools">${[['clean', 'chart', '#2FC46B', 'analyze', 'analyzeSub'], ['trash', 'trash', '#FF5A5F', 'trash', 'trashSub'], ['vault', 'lock', '#5B6CFF', 'vault', 'vaultSub'], ['wifi', 'wifi', '#19B5FE', 'wifi', 'wifiSub'], ['dual', 'split', '#FF8A3D', 'dual', 'dualSub'], ['def', 'app', '#A35BFF', 'defaults', 'defaultsSub']]
+  el.innerHTML = head(t('tools')) + `<div class="tools">${[['clean', 'chart', '#2FC46B', 'analyze', 'analyzeSub'], ['trash', 'trash', '#FF5A5F', 'trash', 'trashSub'], ['vault', 'lock', '#5B6CFF', 'vault', 'vaultSub'], ['wifi', 'wifi', '#19B5FE', 'wifi', 'wifiSub'], ['net', 'pc', '#2F7BF6', 'net', 'netSub'], ['sort', 'sortf', '#17A28B', 'sfTitle', 'sfSub'], ['dual', 'split', '#FF8A3D', 'dual', 'dualSub'], ['def', 'app', '#A35BFF', 'defaults', 'defaultsSub'], ['style', 'palette', '#F0568C', 'style', 'styleSub']]
     .map(([a, i, c, n, d]) => `<button class="tool" data-x="${a}"><div class="ico" style="--c:${c}">${ic(i)}</div><b>${t(n)}</b><small>${t(d)}</small></button>`).join('')}</div>`;
   bindHead(el);
   el.querySelector('.tools').onclick = e => {
     const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
     if (x === 'dual') { S.dual = true; store.set('dual', true); setTab('files'); return; }
-    ({ clean: () => setTab('clean'), trash: openTrash, vault: openVault, wifi: openWifi, def: openDefaults })[x]();
+    ({ clean: () => setTab('clean'), trash: openTrash, vault: openVault, wifi: openWifi, net: openNet, sort: () => sortFolder(join(S.root, 'Download')), def: openDefaults, style: () => openStyles() })[x]();
   };
 }
 
@@ -1059,6 +1134,8 @@ function openSettings() {
     el.innerHTML = `<div class="sec">${t('look')}</div><div class="card">
       ${opt('theme', 'moon', '#4B5563', t('theme'), val(t(S.theme)))}
       <div class="opt"><div class="oi" style="background:var(--acc)">${ic('palette')}</div><div class="meta">${t('accent')}</div><div class="dotsel">${Object.entries(ACCENTS).map(([k, c]) => `<button data-c="${k}" class="${S.accent === k ? 'on' : ''}" style="background:${c}" aria-label="${k}"></button>`).join('')}</div></div>
+      ${opt('style', 'phone', '#FF8A3D', t('style'), val(t('style_' + S.style)))}
+      ${opt('icons', 'image', '#2FC46B', t('icons'), ic('back', 'arr').replace('<svg', '<svg style="transform:rotate(180deg)"'), t('iconsSub'))}
       ${opt('shape', 'grid', '#A35BFF', t('shape'), val(t('shape_' + S.shape)))}
       ${opt('lang', 'globe', '#2F6FED', t('language'), val(S.lang === 'tg' ? 'Тоҷикӣ' : 'Русский'))}</div>
     <div class="sec">${t('defaults')}</div><div class="card">${opt('def', 'app', '#A35BFF', t('defaults'), ic('back', 'arr').replace('<svg', '<svg style="transform:rotate(180deg)"'), t('defaultsSub'))}
@@ -1078,6 +1155,8 @@ function openSettings() {
     const c = e.target.closest('[data-c]')?.dataset.c; if (c) { S.accent = c; store.set('accent', c); applyTheme(); draw(); return; }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'theme') pick('theme', ['auto', 'light', 'dark'].map(k => [k, t(k)]), t('theme'), redo);
+    if (a === 'style') openStyles(draw);
+    if (a === 'icons') openIcons();
     if (a === 'shape') pick('shape', ['round', 'soft', 'square'].map(k => [k, t('shape_' + k)]), t('shape'), redo);
     if (a === 'lang') pick('lang', [['ru', 'Русский'], ['tg', 'Тоҷикӣ']], t('language'), () => { setLang(S.lang); });
     if (a === 'start') pick('startTab', ['recent', 'storage', 'tools'].map(k => [k, t(k)]), t('startTab'));
@@ -1132,11 +1211,13 @@ function start() {
   $('#permpg')?.remove(); $('#tabs').style.display = ''; $('#nav').style.display = '';
   if (started) return; started = true;
   try { S.root = call('root'); rootsCache = call('roots'); } catch (e) { }
-  renderNav(); setTab(S.startTab);
+  readIcons(); renderNav(); setTab(S.startTab);
+  try { onPlayer(call('player')); } catch (e) { }
   openPending();
 }
 window.onResumeApp = () => {
   if (!started) { start(); return; }
+  try { onPlayer(call('player')); } catch (e) { }
   refreshAll();
 };
 try { const ins = call('insets'); const de = document.documentElement.style; de.setProperty('--st', ins.top + 'px'); de.setProperty('--sb', ins.bottom + 'px'); } catch (e) { }
