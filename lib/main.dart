@@ -63,6 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _https = true;
   bool _busy = false;
   String? _error;
+  String? _status;
   SharedPreferences? _prefs;
 
   @override
@@ -99,14 +100,56 @@ class _LoginScreenState extends State<LoginScreen> {
     return r == true;
   }
 
+  Future<Found?> _autoFind() async {
+    setState(() => _status = 'Ищу сервер в Wi-Fi сети…');
+    final list = await Api.discover();
+    if (!mounted) return null;
+    setState(() => _status = null);
+    if (list.isEmpty) return null;
+    if (list.length == 1) return list.first;
+    return showDialog<Found>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Найдено несколько серверов'),
+        children: [
+          for (final f in list)
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, f), child: Text('${f.host}:${f.port}')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _connect() async {
     final p = _prefs;
     if (p == null) return;
     var text = _addr.text.trim();
     text = text.replaceFirst(RegExp(r'^https?://'), '').replaceAll('/', '');
-    if (text.isEmpty || _user.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'Введите адрес, имя и пароль');
+    if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
+      setState(() => _error = 'Введите имя и пароль');
       return;
+    }
+    if (text.isEmpty) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      Found? f;
+      try {
+        f = await _autoFind();
+      } catch (_) {
+        f = null;
+      }
+      if (!mounted) return;
+      if (f == null) {
+        setState(() {
+          _busy = false;
+          _error = 'Сервер не найден. На компьютере откройте программу, включите сервер (Настройки, «Сервер для приложения Android») и проверьте, что телефон в той же Wi-Fi сети. Или введите адрес вручную.';
+        });
+        return;
+      }
+      text = '${f.host}:${f.port}';
+      _addr.text = text;
+      _https = f.https;
     }
     var host = text;
     var port = _https ? 8443 : 8080;
@@ -145,7 +188,12 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => HomeScreen(api: api)));
     } on SocketException {
-      if (mounted) setState(() => _error = 'Не удалось подключиться. Проверьте адрес, порт и что телефон в той же Wi-Fi сети.');
+      final cam = <int>[554, 80, 8000, 37777, 443].contains(port);
+      if (mounted) {
+        setState(() => _error = cam
+            ? 'Это адрес камеры, а нужен адрес компьютера с программой. Сотрите адрес: приложение найдёт сервер само.'
+            : 'Не удалось подключиться. Проверьте адрес и что телефон в той же Wi-Fi сети. Можно стереть адрес: приложение найдёт сервер само.');
+      }
     } on HandshakeException {
       if (mounted) setState(() => _error = 'Не удалось установить защищённое соединение. Попробуйте выключить HTTPS, если сервер запущен без него.');
     } on TimeoutException {
@@ -189,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextField(
                     controller: _addr,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(labelText: 'Адрес сервера', hintText: '192.168.1.10:8443', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Адрес сервера (можно не вводить)', hintText: 'найдётся сам', border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 12),
                   TextField(controller: _user, decoration: const InputDecoration(labelText: 'Имя', border: OutlineInputBorder())),
@@ -206,6 +254,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     value: _https,
                     onChanged: (v) => setState(() => _https = v),
                   ),
+                  if (_status != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(_status!, style: const TextStyle(color: kTeal)),
+                    ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),

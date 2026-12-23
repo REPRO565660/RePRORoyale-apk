@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -32,6 +33,13 @@ class Cam {
       Cam(j['id'] as int, (j['name'] ?? '').toString(), (j['group'] ?? '').toString());
 }
 
+class Found {
+  final String host;
+  final int port;
+  final bool https;
+  Found(this.host, this.port, this.https);
+}
+
 class Api {
   final String host;
   final int port;
@@ -46,6 +54,70 @@ class Api {
   Api(this.host, this.port, this.https, this.pinned);
 
   bool can(String p) => perms.contains(p);
+
+  static Future<bool> _open1(String host, int port) async {
+    try {
+      final s = await Socket.connect(host, port, timeout: const Duration(milliseconds: 700));
+      s.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Спрашиваем адрес, отвечает ли там наша программа (/api/ping). Сертификат здесь не проверяется: ничего секретного не передаётся.
+  static Future<Found?> _ping(String host, int port) async {
+    for (final https in <bool>[true, false]) {
+      final c = HttpClient();
+      c.connectionTimeout = const Duration(seconds: 3);
+      c.badCertificateCallback = (X509Certificate cert, String h, int p) => true;
+      try {
+        final req = await c.getUrl(Uri(scheme: https ? 'https' : 'http', host: host, port: port, path: '/api/ping'));
+        final r = await req.close().timeout(const Duration(seconds: 4));
+        final text = await r.transform(utf8.decoder).join();
+        if (r.statusCode == 200 && text.contains('Smart Shop CCTV Pro')) {
+          return Found(host, port, https);
+        }
+      } catch (_) {
+        // пробуем другой вариант
+      } finally {
+        c.close(force: true);
+      }
+    }
+    return null;
+  }
+
+  /// Ищет сервер в Wi-Fi сети телефона: перебирает адреса вида 192.168.X.1-254 на порту 8443.
+  static Future<List<Found>> discover({int port = 8443}) async {
+    final prefixes = <String>{};
+    for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+      for (final a in ni.addresses) {
+        if (!a.isLoopback) {
+          prefixes.add(a.address.substring(0, a.address.lastIndexOf('.')));
+        }
+      }
+    }
+    final targets = <String>[];
+    for (final p in prefixes) {
+      for (var i = 1; i <= 254; i++) {
+        targets.add('$p.$i');
+      }
+    }
+    final open = <String>[];
+    for (var i = 0; i < targets.length; i += 64) {
+      final batch = targets.sublist(i, min(i + 64, targets.length));
+      final res = await Future.wait(batch.map((h) => _open1(h, port)));
+      for (var k = 0; k < batch.length; k++) {
+        if (res[k]) open.add(batch[k]);
+      }
+    }
+    final out = <Found>[];
+    for (final h in open) {
+      final f = await _ping(h, port);
+      if (f != null) out.add(f);
+    }
+    return out;
+  }
 
   /// Сертификат сервера нужен один раз: чтобы показать отпечаток и запомнить его.
   static Future<String> fetchFingerprint(String host, int port) async {
