@@ -64,16 +64,29 @@ def rock(seed,sub=3):
     for _ in range(12): n=nz(r.normal(0,1,3)); o=r.uniform(.62,.95); q=v@n; d=np.minimum(d,np.where(q>1e-3,o/np.maximum(q,1e-3),9))
     p=v*d[:,None]*np.array([.62,.58,.62]); p+=v*(sum(np.sin(v@r.normal(0,1,3)*k+r.uniform(0,6))/k for k in(4,7,11,17))*.045)[:,None]; mn=p.min(0); mx=p.max(0); p=(p-mn)/(mx-mn); p=p-np.array([.5,.10,.5]); fl=f if np.einsum('ij,ij->i',np.cross(p[f[:,1]]-p[f[:,0]],p[f[:,2]]-p[f[:,0]]),p[f].mean(1)-np.array([0,.4,0])).sum()>0 else f[:,::-1]
     m=M(); q=p[fl].reshape(-1,3); fn=np.cross(p[fl[:,1]]-p[fl[:,0]],p[fl[:,2]]-p[fl[:,0]]); vn=np.zeros_like(p); [np.add.at(vn,fl[:,i],fn) for i in range(3)]; vn=nz(vn); N=nz(vn[fl].reshape(-1,3)*.7+np.repeat(nz(fn),3,0)*.3); fa=np.repeat(nz(fn),3,0); ao=np.clip(.55+q[:,1]*.7,.45,1.); m.add(q,N,boxuv(q,fa,.8),np.c_[ao,ao,ao,np.zeros(len(q))],np.arange(len(q)).reshape(-1,3)); return m.get()   # единичный куб, масштаб задаёт игра
-def sandbags(seed,rows=4,cols=3):
-    """Укладка мешков в единичном кубе (ширина X, высота Y, толщина Z)."""
-    r=np.random.default_rng(seed); m=M(); bv,bf=ico(1); se=lambda x,e:np.sign(x)*np.abs(x)**e
+def sandbags(seed,L=2.3,H=1.12,W=.80,rows=5,cols=4):
+    """Стенка из мешков 58×22×42 см, кладка вперевязку. Сдаётся в единичном кубе, в игре тянется почти без искажений."""
+    r=np.random.default_rng(seed); m=M(); se=lambda x,e:np.sign(x)*np.abs(x)**e; A,K=10,7
+    # мешок-подушка: кольца вдоль X, концы стянуты
+    u=(-1,-.96,-.76,0,.76,.96,1); g=[]
+    for x,q in zip(u,(0,.62,.92,1,.92,.62,0)):
+        for j in range(A): t=j/A*2*math.pi; g.append((x,se(math.sin(t),.72)*q,se(math.cos(t),.72)*q))
+    g=np.array(g); f=[]
+    for i in range(K-1):
+        for j in range(A): a,b=i*A+j,i*A+(j+1)%A; f+=[(a,a+A,b),(b,a+A,b+A)]
+    f=np.array(f)
     for y in range(rows):
-        n=cols+(y%2)*0; sh=(.5 if y%2 else 0)/n
-        for z in range(2):
-            for x in range(n+(1 if y%2 else 0)):
-                x0=(x+.5)/n-sh; w=1/n
-                if y%2 and x in(0,n): w=.5/n; x0=.25/n if x==0 else 1-.25/n
-                s=np.array([w*.56,1/rows*.60,.29]); p=se(bv,.62)*s; p[:,1]-=.10*s[1]*np.cos(bv[:,0]*2.)*1.; a=r.normal(0,.05); R=np.array([[math.cos(a),0,math.sin(a)],[0,1,0],[-math.sin(a),0,math.cos(a)]]); p=p@R+np.array([x0-.5,(y+.5)/rows,-.24+.48*z])+r.normal(0,.008,3); fn=np.cross(p[bf[:,1]]-p[bf[:,0]],p[bf[:,2]]-p[bf[:,0]]); c=p.mean(0); f=bf if ((p[bf].mean(1)-c)*fn).sum()>0 else bf[:,::-1]; fn=np.cross(p[f[:,1]]-p[f[:,0]],p[f[:,2]]-p[f[:,0]]); vn=np.zeros_like(p); [np.add.at(vn,f[:,i],fn) for i in range(3)]; vn=nz(vn); t=r.uniform(.72,1.05); ao=t*np.clip(.62+.5*np.abs((p-c)[:,1]/s[1]*.0+(np.abs((p-c)[:,2])/s[2])),.5,1.); m.add(p,vn,np.c_[p[:,0]+p[:,2]*.7,p[:,1]+p[:,2]*.3]*2.2+r.random(2),np.c_[ao,ao,ao,np.zeros(len(p))],f)
+        off=.5*(y%2); taper=.5-.045*y/rows
+        for z in(-1,1):
+            for x in range(cols+(y%2)):
+                c=np.array([(x+.5-off)/cols*L-L/2,0,z*W*.235]); half=y%2 and x in(0,cols); hx=L/cols*(.285 if half else .555)
+                if half: c[0]+=(1 if x==0 else -1)*L/cols*.25
+                s=np.array([hx,H/rows*.64,W*taper*.56]); p=g*s; p[:,1]-=.018*np.cos(g[:,0]*2.6)*(1 if y else 0)+.010*np.abs(g[:,0])**2*(g[:,1]>0)
+                p[:,1]+=.007*np.sin(g[:,0]*9+r.random()*6)*g[:,2]; p[:,2]+=.010*np.sin(g[:,0]*7+r.random()*6)
+                k=r.normal(0,.045); R=np.array([[math.cos(k),0,math.sin(k)],[0,1,0],[-math.sin(k),0,math.cos(k)]]); p=p@R+c+np.array([r.normal(0,.010),(y+.5)*H/rows,r.normal(0,.012)])
+                fn=np.cross(p[f[:,1]]-p[f[:,0]],p[f[:,2]]-p[f[:,0]]); cc=p.mean(0); F=f if ((p[f].mean(1)-cc)*fn).sum()>0 else f[:,::-1]; fn=np.cross(p[F[:,1]]-p[F[:,0]],p[F[:,2]]-p[F[:,0]]); vn=np.zeros_like(p); [np.add.at(vn,F[:,i],fn) for i in range(3)]; vn[:A]=(-1,0,0); vn[-A:]=(1,0,0); vn=nz(vn)
+                edge=np.clip(np.maximum(np.abs(g[:,1])**3,np.abs(g[:,0])**5),0,1); top=(g[:,1]>.3)*(y==rows-1); ao=(1-.62*edge*(1-top))*(.62+.38*min(1,(y+1.2)/3)); tint=np.array([1,.97,.90])*(1-(q:=r.random()))+np.array([.70,.74,.62])*q
+                col=(ao*r.uniform(.70,.96))[:,None]*tint; n=p/np.array([L,H,W]); m.add(n,nz(vn*np.array([L,H,W])),np.c_[p[:,0]+p[:,2]*.6,p[:,1]*1.0+p[:,2]*.5]*1.15+r.random(2),np.c_[col,np.zeros(len(p))],F)
     return m.get()
 def all_props():
     o={}
