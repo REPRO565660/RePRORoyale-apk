@@ -92,7 +92,7 @@ public class GrassField : MonoBehaviour
                 bool skip = false;
                 if (Bare != null)
                     foreach (Vector3 p in Bare)
-                        if ((px - p.x) * (px - p.x) + (pz - p.z) * (pz - p.z) < (18f + r3 * 26f) * (18f + r3 * 26f)) { skip = true; break; }
+                        if ((px - p.x) * (px - p.x) + (pz - p.z) * (pz - p.z) < (5f + r3 * 14f) * (5f + r3 * 14f)) { skip = true; break; }
                 if (skip || Roads.At(px, pz) > 0.22f) continue;
 
                 while (b >= batches.Count) { batches.Add(new Matrix4x4[Batch]); counts.Add(0); }

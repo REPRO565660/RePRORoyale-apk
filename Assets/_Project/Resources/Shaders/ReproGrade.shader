@@ -24,13 +24,20 @@ Shader "Repro/Grade"
             #pragma target 3.0
             #include "UnityCG.cginc"
             sampler2D _MainTex, _BloomTex;
+            float4 _MainTex_TexelSize;
             half _Exposure, _Damage, _Grey, _Bloom;
 
             half3 film (half3 x) { return saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); }
 
             half4 frag (v2f_img i) : SV_Target
             {
-                half3 c = tex2D(_MainTex, i.uv).rgb + tex2D(_BloomTex, i.uv).rgb * _Bloom;
+                half3 c = tex2D(_MainTex, i.uv).rgb;
+                // Лёгкая резкость; ограничена, чтобы у ярких краёв не было каймы
+                float2 t = _MainTex_TexelSize.xy;
+                half3 near = (tex2D(_MainTex, i.uv + float2(t.x, 0)).rgb + tex2D(_MainTex, i.uv - float2(t.x, 0)).rgb
+                            + tex2D(_MainTex, i.uv + float2(0, t.y)).rgb + tex2D(_MainTex, i.uv - float2(0, t.y)).rgb) * 0.25;
+                c += clamp((c - near) * 0.45, -0.25 * c, 0.25 * c);
+                c += tex2D(_BloomTex, i.uv).rgb * _Bloom;
                 c = film(c * _Exposure);
                 half l = dot(c, half3(0.30, 0.59, 0.11));
                 c = lerp(l.xxx, c, 1.06 - _Grey);

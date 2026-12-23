@@ -39,8 +39,8 @@ def dirt():
     st=wrapdraw(n,lambda d,r,n:(lambda x,y,s,k:[d.ellipse((x+ox-s,y+oy-s*.75,x+ox+s,y+oy+s*.75),fill=(k,k-8,k-22,255)) for ox in(0,n,2*n) for oy in(0,n,2*n)])(r.random()*n,r.random()*n,r.uniform(1.2,7)*(1 if r.random()<.93 else 2.2),int(r.uniform(90,165))),2600)
     e=nd.distance_transform_edt(np.pad(st[...,3]>.5,32,'wrap'))[32:-32,32:-32]; s=np.sqrt(np.clip(e/6,0,1)); c=mix(c,st[...,:3]*(.62+.5*s[...,None]),(st[...,3]>.5)*1.); save('dirt',c*(1+.10*noise(n,.6,60)[...,None]*.5),nd.gaussian_filter(h+s*1.1,.8,mode='wrap'),1.5)
 def plaster():
-    n=1024; a=noise(n,1.8,1); b=noise(n,.9,30); st=noise(n,1.6,1,60,ax=.18,ay=1); c=mix(C('#b3a68c'),C('#c9bea6'),n01(a)); c=mix(c,C('#7d705a'),sm(st,.7,2.4)*.55)
-    cr=sm(noise(n,1.9,2,300,seed=21),1.15,1.35); br,bh=brickraw(n); c=mix(c,br*.8,cr); edge=np.clip(nd.gaussian_filter(cr,3,mode='wrap')-cr,0,1); c=c*(1-edge[...,None]*.9)
+    n=1024; a=noise(n,1.8,1); b=noise(n,.9,30); st=noise(n,1.6,1,60,ax=.18,ay=1); c=mix(C('#b3a68c'),C('#c9bea6'),n01(a)); c=mix(c,C('#7d705a'),sm(st,.5,2.6)*.32)
+    cr=sm(noise(n,1.9,2,300,seed=21),8,9); br,bh=brickraw(n); c=mix(c,br*.8,cr); edge=np.clip(nd.gaussian_filter(cr,3,mode='wrap')-cr,0,1); c=c*(1-edge[...,None]*.7)
     save('plaster',c*(1+.05*b[...,None]),b*.05+(1-cr)*.9+cr*bh*.5+a*.05,1.8)
 def brickraw(n):
     rows,cols=16,8; y,x=np.mgrid[0:n,0:n]/n; wob=noise(n,1.5,3,60,seed=2)*.0012; yy=(y+wob)*rows; row=np.floor(yy); xx=(x+wob)*cols+(row%2)*.5; col=np.floor(xx)%cols; fy=yy-row; fx=xx-np.floor(xx)

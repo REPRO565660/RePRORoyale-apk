@@ -170,11 +170,12 @@ public static class WorldArt
     // ---- Материалы ----
 
     private static Material Plaster(int i) => ArtLib.Lit("plaster" + i, "plaster_d", "plaster_n",
-        new[] { new Color(0.95f, 0.90f, 0.80f), new Color(0.86f, 0.74f, 0.56f), new Color(0.74f, 0.80f, 0.80f), new Color(0.88f, 0.70f, 0.60f) }[i % 4], 0.12f);
+        new[] { new Color(0.92f, 0.90f, 0.85f), new Color(0.84f, 0.77f, 0.64f), new Color(0.72f, 0.78f, 0.78f), new Color(0.82f, 0.71f, 0.64f) }[i % 4], 0.12f);
     private static Material Brick => ArtLib.Lit("brick", "brick_d", "brick_n", new Color(0.92f, 0.88f, 0.85f), 0.12f);
     private static Material Concrete => ArtLib.Lit("concrete", "concrete_d", "concrete_n", Color.white, 0.16f);
     private static Material Planks => ArtLib.Lit("planks", "planks_d", "planks_n", new Color(1f, 0.96f, 0.90f), 0.14f);
     private static Material Dark => ArtLib.Lit("planks_dark", "planks_d", "planks_n", new Color(0.50f, 0.44f, 0.40f), 0.14f);
+    private static Material Frame => ArtLib.Lit("planks_frame", "planks_d", "planks_n", new Color(0.78f, 0.72f, 0.64f), 0.14f);
     private static Material Roof(int i) => ArtLib.Lit("roof" + i, "metal_d", "metal_n",
         new[] { new Color(0.52f, 0.30f, 0.24f), new Color(0.42f, 0.46f, 0.48f), new Color(0.36f, 0.44f, 0.36f) }[i % 3], 0.38f);
     private static Material Metal(int i) => ArtLib.Lit("metal" + i, "metal_d", "metal_n",
@@ -444,11 +445,11 @@ public static class WorldArt
             Vector3 h = size * 0.5f;
             foreach (float x in new[] { -1f, 1f })
                 foreach (float z in new[] { -1f, 1f })
-                    k.Box(Dark, new Vector3(x * (h.x - t * 0.5f), h.y, z * (h.z - t * 0.5f)), new Vector3(t, size.y, t), 1.1f, 1.25f);
+                    k.Box(Frame, new Vector3(x * (h.x - t * 0.5f), h.y, z * (h.z - t * 0.5f)), new Vector3(t, size.y, t), 1.1f, 1.25f);
             foreach (float y in new[] { t * 0.5f, size.y - t * 0.5f })
             {
-                foreach (float z in new[] { -1f, 1f }) k.Box(Dark, new Vector3(0f, y, z * (h.z - t * 0.5f)), new Vector3(size.x, t, t), 1.1f, 1.2f, true);
-                foreach (float x in new[] { -1f, 1f }) k.Box(Dark, new Vector3(x * (h.x - t * 0.5f), y, 0f), new Vector3(t, t, size.z), 1.1f, 1.2f, true);
+                foreach (float z in new[] { -1f, 1f }) k.Box(Frame, new Vector3(0f, y, z * (h.z - t * 0.5f)), new Vector3(size.x, t, t), 1.1f, 1.2f, true);
+                foreach (float x in new[] { -1f, 1f }) k.Box(Frame, new Vector3(x * (h.x - t * 0.5f), y, 0f), new Vector3(t, t, size.z), 1.1f, 1.2f, true);
             }
         }
         else

@@ -101,6 +101,8 @@ jobs:
         timeout-minutes: 12
         run: |
           sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+          # Unity собирает в контейнере от имени root
+          sudo chown -R "$(id -u):$(id -g)" build
           BIN=$(find build -name "RePRO.x86_64" | head -n 1)
           chmod +x "$BIN"
           timeout 600 xvfb-run -a -s "-screen 0 1120x504x24 +extension GLX" "$BIN" -probe "$PWD/build/shots" -screen-width 1120 -screen-height 504 -screen-fullscreen 0 -force-glcore -logFile "$PWD/build/probe.log" || true
