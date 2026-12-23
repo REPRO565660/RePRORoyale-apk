@@ -1,0 +1,15 @@
+49839 INFO: checking EXE
+49839 INFO: Building EXE because EXE-00.toc is non existent
+49839 INFO: Building EXE from EXE-00.toc
+49839 INFO: Copying bootloader EXE to D:\a\RePRORoyale-apk\RePRORoyale-apk\build\SmartShopCCTV\SmartShopCCTV.exe
+49841 INFO: Copying icon to EXE
+49843 INFO: Copying 0 resources to EXE
+49843 INFO: Embedding manifest in EXE
+49844 INFO: Appending PKG archive to EXE
+49849 INFO: Fixing EXE headers
+49964 INFO: Building EXE from EXE-00.toc completed successfully.
+49967 INFO: checking COLLECT
+49968 INFO: Building COLLECT because COLLECT-00.toc is non existent
+49968 INFO: Building COLLECT COLLECT-00.toc
+50384 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+50390 INFO: Build complete! The results are available in: D:\a\RePRORoyale-apk\RePRORoyale-apk\dist

@@ -1,0 +1,29 @@
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0100 196.8M 100 196.8M   0      0 141.7M      0   00:01   00:01              0100 196.8M 100 196.8M   0      0 141.7M      0   00:01   00:01              0100 196.8M 100 196.8M   0      0 141.7M      0   00:01   00:01              0
+-rw-r--r-- 1 runneradmin 197121 206367830 Dec 23 23:49 ffmpeg.zip
+README.md
+SmartShopCCTV.spec
+all.log
+build
+build.log
+dist
+ffmpeg-master-latest-win64-gpl
+ffmpeg.zip
+requirements.txt
+run.py
+run_server.py
+smartshop
+total 8076
+-rw-r--r-- 1 runneradmin 197121    6889 Dec 23 23:49 README.txt
+-rwxr-xr-x 1 runneradmin 197121 8236306 Dec 23 23:49 SmartShopCCTV.exe
+drwxr-xr-x 1 runneradmin 197121       0 Dec 23 23:49 _internal
+drwxr-xr-x 1 runneradmin 197121       0 Dec 23 23:49 ffmpeg
+
+   Length
+   ------
+155229550
+
+https://github.com/REPRO565660/RePRORoyale-apk/releases/tag/win-v6
