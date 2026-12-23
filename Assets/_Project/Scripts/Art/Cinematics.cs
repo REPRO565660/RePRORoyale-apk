@@ -43,8 +43,10 @@ public class Cinematics : MonoBehaviour
     {
         MatchManager m = MatchManager.Instance;
         if (m == null || m.Player == null || victim != m.Player.Health) return;
+        // Зона бьёт каждый кадр понемногу: экран краснеет ровно, а не заливается целиком
+        if (part == BodyPart.Zone) { damage = Mathf.Max(damage, 0.4f); return; }
         damage = Mathf.Min(1f, damage + 0.25f + amount * 0.012f);
-        rig.Shake(part == BodyPart.Zone ? 0.05f : 0.45f);
+        rig.Shake(0.45f);
     }
 
     private void Update()

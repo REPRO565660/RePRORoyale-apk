@@ -45,3 +45,6 @@ tools/art/data/
 tools/art/.venv/
 tools/art/*.tgz
 __pycache__/
+
+# Ключ подписи проверочных сборок
+.signing/

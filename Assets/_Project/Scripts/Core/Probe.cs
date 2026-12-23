@@ -106,6 +106,24 @@ public class Probe : MonoBehaviour
         t.SimMove = new Vector2(0.2f, 1f);
         yield return Frames(20);
         yield return Shot("e-run");
+        // Смена оружия кнопкой и подбор вещи, на которую смотрит боец
+        string held = inv.ActiveWeapon.Def.Id;
+        t.OnSwitchWeaponButton();
+        yield return Frames(6);
+        string swapped = inv.ActiveWeapon.Def.Id;
+        yield return Shot("e1-swap");
+        t.OnSwitchWeaponButton();
+        yield return Frames(6);
+        t.SimMove = Vector2.zero;
+        int bag = inv.Backpack.Count;
+        LootManager.Instance.Drop(new ItemInstance(ItemCatalog.Medkit, Rarity.Common), p.transform.position + p.transform.forward * 1.8f);
+        yield return Frames(3);
+        ItemPickup seen = LootManager.Instance.InSight(p.transform);
+        yield return Shot("e2-loot");
+        t.OnPickupButton();
+        yield return Frames(3);
+        Debug.Log("PROBE оружие: " + held + " → " + swapped + " → " + inv.ActiveWeapon.Def.Id + ", вижу вещь: " + (seen != null ? seen.Item.Title : "нет")
+            + ", рюкзак " + bag + " → " + inv.Backpack.Count + ", вещей на острове " + LootManager.Instance.All.Count);
         t.SimMove = Vector2.zero;
         int near = 0;
         foreach (Health h in m.Entities)
@@ -128,6 +146,8 @@ public class Probe : MonoBehaviour
             yield return Frames(4);
         }
         t.SimFire = false;
+        ThirdPersonCamera rig = FindObjectOfType<ThirdPersonCamera>();
+        Debug.Log("PROBE оружие в руках после боя: " + (rig.View != null && rig.View.InPlace ? "на месте" : "ПРОПАЛО"));
         p.ToggleAim();
         yield return Frames(12);
         yield return Shot("g-ads");
@@ -184,6 +204,7 @@ public class Probe : MonoBehaviour
             eye.cullingMask = mask;
             yield return null;
         }
+        Debug.developerConsoleVisible = false;      // ошибки и так есть в журнале
         yield return new WaitForEndOfFrame();
         Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), ImageConversion.EncodeToJPG(tex, 80));

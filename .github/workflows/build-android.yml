@@ -63,6 +63,23 @@ jobs:
           tar xzf "$RUNNER_TEMP/game-ci.tar.gz" -C "$RUNNER_TEMP/game-ci"
           chmod +x "$RUNNER_TEMP/game-ci/game-ci"
 
+      # Один и тот же ключ для всех сборок: новая версия ставится поверх старой. Ключ только для проверочных APK.
+      - name: Ключ подписи из кэша
+        if: github.event_name != 'workflow_dispatch' || inputs.apk
+        uses: actions/cache@v4
+        with:
+          path: .signing
+          key: android-debug-keystore-v1
+
+      - name: Создать ключ подписи
+        if: github.event_name != 'workflow_dispatch' || inputs.apk
+        run: |
+          if [ -f .signing/debug.keystore ]; then echo "Ключ взят из кэша"; exit 0; fi
+          mkdir -p .signing
+          KEYTOOL=$(command -v keytool || echo "$JAVA_HOME/bin/keytool")
+          "$KEYTOOL" -genkeypair -keystore .signing/debug.keystore -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Собрать APK в Unity
         if: github.event_name != 'workflow_dispatch' || inputs.apk
         timeout-minutes: 60
@@ -82,7 +99,7 @@ jobs:
           if [ -n "$AAPT" ] && [ -n "$APK" ]; then "$AAPT" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|launchable)"; fi
           if [ -n "$APK" ]; then
             if [ -z "$SIGNER" ]; then echo "apksigner не найден, подпись не проверена"; exit 1; fi
-            "$SIGNER" verify --verbose "$APK" || { echo "APK без корректной подписи, на телефон не установится"; exit 1; }
+            "$SIGNER" verify --verbose --print-certs "$APK" || { echo "APK без корректной подписи, на телефон не установится"; exit 1; }
           fi
 
       - name: Загрузить APK
@@ -115,7 +132,9 @@ jobs:
           timeout 600 xvfb-run -a -s "-screen 0 1120x504x24 +extension GLX" "$BIN" -probe "$PWD/build/shots" -screen-width 1120 -screen-height 504 -screen-fullscreen 0 -force-glcore -logFile "$PWD/build/probe.log" || true
           echo "== журнал игры: начало"; head -n 60 build/probe.log || true
           echo "== журнал игры: конец"; tail -n 40 build/probe.log || true
-          echo "== ошибки и отметки"; grep -nE "Exception|Error|PROBE|NullReference|  at " build/probe.log | head -n 80 || true
+          echo "== ошибки и отметки"; grep -n "PROBE" build/probe.log || true
+          echo "== ошибки: сколько раз и где"
+          grep -vE "ALSA|FMOD" build/probe.log | grep -A3 -E "Exception|Error" | grep -E "Exception|Error|^  at " | sort | uniq -c | sort -rn | head -n 60 || true
           for f in build/shots/*.jpg; do
             name=$(basename "$f" .jpg)
             base64 -w 6000 "$f" > "$RUNNER_TEMP/b64"

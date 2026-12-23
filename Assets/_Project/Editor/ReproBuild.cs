@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using TMPro;
 using UnityEditor;
@@ -49,9 +50,9 @@ public static class ReproBuild
                 scenes = new[] { MenuScene, LobbyScene, MatchScene },
                 locationPathName = apkPath,
                 target = BuildTarget.Android,
-                // Development: Gradle собирает debug-вариант и подписывает APK автоматически.
-                // Release без своего keystore выходит неподписанным и на телефон не ставится.
-                options = BuildOptions.Development,
+                // С ключом — обычная версия: быстрее и без отладочного окна поверх игры.
+                // Без ключа — Development: Gradle подписывает её сам, иначе телефон APK не примет.
+                options = ConfigureSigning() ? BuildOptions.None : BuildOptions.Development,
             });
 
             BuildSummary summary = report.summary;
@@ -66,6 +67,23 @@ public static class ReproBuild
         {
             Fail("Сборка APK прервана исключением: " + e);
         }
+    }
+
+    /// Ключ подписи хранится в кэше GitHub Actions, а не в коде. Он один и тот же, поэтому новая версия ставится поверх старой
+    private static bool ConfigureSigning()
+    {
+        string key = Path.GetFullPath(Path.Combine(ProjectRoot(), ".signing/debug.keystore"));
+        bool found = File.Exists(key);
+        PlayerSettings.Android.useCustomKeystore = found;
+        if (found)
+        {
+            PlayerSettings.Android.keystoreName = key;
+            PlayerSettings.Android.keystorePass = "android";
+            PlayerSettings.Android.keyaliasName = "androiddebugkey";
+            PlayerSettings.Android.keyaliasPass = "android";
+        }
+        Debug.Log("Ключ подписи: " + (found ? "есть" : "нет, собираю отладочную версию"));
+        return found;
     }
 
     /// Проверочная сборка для Linux: её запускает GitHub Actions в рабочих ветках (Scripts/Core/Probe.cs)
@@ -226,25 +244,100 @@ public static class ReproBuild
         gs.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    /// TextMeshPro без своих ресурсов не рисует текст: импортируем Essential Resources из пакета.
+    /// TextMeshPro без своих ресурсов не рисует текст. AssetDatabase.ImportPackage в сборке без окна откладывается
+    /// до следующего кадра редактора, и сцены создаются без шрифта, поэтому пакет распаковывается здесь же.
     private static void EnsureTmpEssentials()
     {
-        if (AssetDatabase.IsValidFolder("Assets/TextMesh Pro")) return;
-
-        UnityEditor.PackageManager.PackageInfo info = UnityEditor.PackageManager.PackageInfo.FindForPackageName("com.unity.textmeshpro");
-        if (info != null && !string.IsNullOrEmpty(info.resolvedPath))
+        const string settings = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+        if (!File.Exists(Path.Combine(ProjectRoot(), settings)))
         {
+            UnityEditor.PackageManager.PackageInfo info = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(TMP_Text).Assembly);
+            if (info == null) throw new FileNotFoundException("Не найден пакет TextMeshPro");
             string[] found = Directory.GetFiles(info.resolvedPath, "TMP Essential Resources.unitypackage", SearchOption.AllDirectories);
-            if (found.Length > 0)
+            if (found.Length == 0) throw new FileNotFoundException("В пакете TextMeshPro нет TMP Essential Resources");
+            Debug.Log("Ресурсы текста: файлов " + Unpack(found[0]));
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+        }
+        TMP_Settings s = AssetDatabase.LoadAssetAtPath<TMP_Settings>(settings);
+        if (s == null || TMP_Settings.defaultFontAsset == null)
+            throw new System.InvalidOperationException("Ресурсы текста не загрузились");
+        MakeFont(s);
+    }
+
+    /// Свой шрифт с кириллицей, как в главном меню. В стандартном шрифте TextMeshPro русских букв нет,
+    /// а запасной вмещает их не все. Стрелок в своём шрифте нет: их даёт стандартный через fallback.
+    private static void MakeFont(TMP_Settings settings)
+    {
+        const string source = "Assets/_Project/Fonts/Oswald.ttf", path = "Assets/TextMesh Pro/Repro.asset";
+        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+        if (font == null)
+        {
+            Font ttf = AssetDatabase.LoadAssetAtPath<Font>(source);
+            if (ttf == null) throw new FileNotFoundException("Нет шрифта " + source);
+            TMP_FontAsset basic = TMP_Settings.defaultFontAsset;
+            font = TMP_FontAsset.CreateFontAsset(ttf, 72, 8, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 2048);
+            if (font == null) throw new System.InvalidOperationException("Шрифт не создан");
+            var all = new System.Text.StringBuilder();
+            for (char c = ' '; c <= '~'; c++) all.Append(c);
+            for (char c = 'А'; c <= 'я'; c++) all.Append(c);
+            all.Append("Ёё«»°×©—–…•№−");
+            if (!font.TryAddCharacters(all.ToString(), out string missing))
+                throw new System.InvalidOperationException("В шрифте нет знаков: " + missing);
+            font.name = "Repro";
+            font.fallbackFontAssetTable = new List<TMP_FontAsset> { basic };
+            AssetDatabase.CreateAsset(font, path);
+            font.material.name = "Repro Material";
+            AssetDatabase.AddObjectToAsset(font.material, font);
+            foreach (Texture2D t in font.atlasTextures)
             {
-                AssetDatabase.ImportPackage(found[0], false);
-                AssetDatabase.Refresh();
-                return;
+                t.name = "Repro Atlas";
+                AssetDatabase.AddObjectToAsset(t, font);
+            }
+            EditorUtility.SetDirty(font);
+        }
+        var so = new SerializedObject(settings);
+        so.FindProperty("m_defaultFontAsset").objectReferenceValue = font;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(settings);
+        AssetDatabase.SaveAssets();
+        if (TMP_Settings.defaultFontAsset != font) throw new System.InvalidOperationException("Шрифт не назначен");
+        Debug.Log("Шрифт для текста: " + font.name + ", знаков " + font.characterTable.Count + ", листов " + font.atlasTextures.Length);
+    }
+
+    /// Распаковывает .unitypackage (tar.gz: папка на каждый файл с asset, asset.meta и pathname) в проект
+    private static int Unpack(string package)
+    {
+        var parts = new Dictionary<string, byte[]>();
+        using (var gz = new System.IO.Compression.GZipStream(File.OpenRead(package), System.IO.Compression.CompressionMode.Decompress))
+        using (var all = new MemoryStream())
+        {
+            gz.CopyTo(all);
+            byte[] tar = all.ToArray();
+            for (int at = 0; at + 512 <= tar.Length && tar[at] != 0;)
+            {
+                string name = System.Text.Encoding.ASCII.GetString(tar, at, 100).TrimEnd('\0', ' ');
+                string octal = System.Text.Encoding.ASCII.GetString(tar, at + 124, 12).Trim('\0', ' ');
+                int size = octal.Length > 0 ? System.Convert.ToInt32(octal, 8) : 0;
+                var body = new byte[size];
+                System.Array.Copy(tar, at + 512, body, 0, size);
+                if (size > 0) parts[name.StartsWith("./") ? name.Substring(2) : name] = body;
+                at += 512 + (size + 511) / 512 * 512;
             }
         }
-
-        if (!EditorApplication.ExecuteMenuItem("Window/TextMeshPro/Import TMP Essential Resources"))
-            Debug.LogWarning("TMP Essential Resources не найдены: текст в сборке может не отображаться");
+        int files = 0;
+        string root = Path.GetFullPath(ProjectRoot()) + Path.DirectorySeparatorChar;
+        foreach (KeyValuePair<string, byte[]> p in parts)
+        {
+            if (!p.Key.EndsWith("/pathname")) continue;
+            string id = p.Key.Substring(0, p.Key.Length - "/pathname".Length);
+            string path = Path.GetFullPath(Path.Combine(root, System.Text.Encoding.UTF8.GetString(p.Value).Split('\n')[0].Trim()));
+            if (!path.StartsWith(root + "Assets")) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            if (parts.TryGetValue(id + "/asset", out byte[] data)) { File.WriteAllBytes(path, data); files++; }
+            else Directory.CreateDirectory(path);
+            if (parts.TryGetValue(id + "/asset.meta", out byte[] meta)) File.WriteAllBytes(path + ".meta", meta);
+        }
+        return files;
     }
 
     private static void CreateScenes()

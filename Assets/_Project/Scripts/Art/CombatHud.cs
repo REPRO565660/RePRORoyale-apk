@@ -97,6 +97,8 @@ public class CombatHud : MonoBehaviour
         Image vb = Img(Rect(root, "Броня: фон", new Vector2(0.5f, 0f), new Vector2(430f, 8f), new Vector2(0f, 82f)), null, new Color(0f, 0f, 0f, 0.45f));
         vestFill = Bar(vb.rectTransform, new Color(0.42f, 0.72f, 1f, 0.95f));
 
+        for (int i = 0; i < slots.Length; i++) slots[i] = BuildSlot(i);
+
         compass = Text(root, "Компас", new Vector2(0.5f, 1f), new Vector2(900f, 44f), new Vector2(0f, -86f), 26f, TextAlignmentOptions.Center);
         compass.color = new Color(1f, 1f, 1f, 0.75f);
 
@@ -262,6 +264,7 @@ public class CombatHud : MonoBehaviour
         ThirdPersonController p = match.Player;
         UpdateCross(p, dt);
         UpdateBars(p.Health, dt);
+        UpdateSlots(p);
         UpdatePadMode();
         UpdateStick();
         UpdateCompass(p.transform);
@@ -322,6 +325,55 @@ public class CombatHud : MonoBehaviour
         if (h.IsDead || k > 0.3f || Time.time < heartNext) return;
         heartNext = Time.time + 0.95f;
         Sfx.Ui("heart", 0.8f);
+    }
+
+    // ---- Оружие в руках и за спиной ----
+
+    private class Slot { public Image Back, Line; public TMP_Text Label; public string Shown; }
+    private readonly Slot[] slots = new Slot[Inventory.WeaponSlots];
+    private Inventory inventory;
+    private float slotFlash;
+    private int slotActive;
+
+    /// Плашка оружия: видно, что в руках; касание берёт это оружие
+    private Slot BuildSlot(int index)
+    {
+        RectTransform r = Rect(root, "Оружие " + (index + 1), new Vector2(0.5f, 0f), new Vector2(258f, 60f), new Vector2(index == 0 ? -134f : 134f, 176f));
+        var s = new Slot { Back = Img(r, null, new Color(0f, 0f, 0f, 0.5f)) };
+        s.Back.raycastTarget = true;
+        s.Line = Img(Rect(r, "Черта", new Vector2(0.5f, 0f), new Vector2(258f, 5f), new Vector2(0f, 2.5f)), null, Color.clear);
+        s.Label = Text(r, "Название", new Vector2(0.5f, 0.5f), new Vector2(246f, 54f), new Vector2(0f, 2f), 22f, TextAlignmentOptions.Center);
+        r.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (inventory != null) inventory.SelectWeapon(index); });
+        return s;
+    }
+
+    private void UpdateSlots(ThirdPersonController p)
+    {
+        if (inventory == null)
+        {
+            inventory = p.GetComponent<Inventory>();
+            inventory.Picked += OnPicked;
+            slotActive = inventory.ActiveSlot;
+        }
+        if (slotActive != inventory.ActiveSlot) { slotActive = inventory.ActiveSlot; slotFlash = 1f; }
+        slotFlash = Mathf.MoveTowards(slotFlash, 0f, Time.unscaledDeltaTime * 2.5f);
+        for (int i = 0; i < slots.Length; i++)
+        {
+            Slot s = slots[i];
+            ItemInstance w = inventory.Weapons[i];
+            bool on = i == slotActive && w != null;
+            string text = w == null ? "пусто" : w.Def.Name + "  <color=#ffcf70>" + w.Mag + "</color>";
+            if (s.Shown != text) s.Label.text = s.Shown = text;
+            s.Label.alpha = on ? 1f : w != null ? 0.7f : 0.35f;
+            s.Back.color = on ? Color.Lerp(new Color(0.10f, 0.12f, 0.15f, 0.8f), new Color(0.95f, 0.55f, 0.15f, 0.85f), slotFlash) : new Color(0f, 0f, 0f, 0.38f);
+            s.Line.color = on ? w.Grade == Rarity.Common ? new Color(1f, 0.62f, 0.2f) : w.GradeColor : Color.clear;
+        }
+    }
+
+    private void OnPicked(string text)
+    {
+        Announce(text);
+        Sfx.Ui("draw", 0.35f);
     }
 
     private void UpdateStick()

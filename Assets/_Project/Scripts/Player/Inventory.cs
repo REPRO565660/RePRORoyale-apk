@@ -29,6 +29,8 @@ public class Inventory : MonoBehaviour
     }
 
     public event System.Action Changed;
+    /// Что взял с земли: для сообщения на экране
+    public event System.Action<string> Picked;
 
     private Health health;
     public bool Mirror;        // клиент по Wi-Fi: состояние приходит с хоста, сам ничего не решает
@@ -43,8 +45,21 @@ public class Inventory : MonoBehaviour
     private void Update()
     {
         if (Mirror || health.IsDead) return;
-        ItemPickup ammo = LootManager.Instance != null ? LootManager.Instance.NearestAmmo(transform.position, AutoPickupRange) : null;
+        if (LootManager.Instance == null || Time.time < nextAuto) return;
+        nextAuto = Time.time + 0.15f;
+        ItemPickup ammo = LootManager.Instance.Nearest(transform.position, AutoPickupRange, p => p.Item.IsAmmo && HasRoom(p.Item.Def));
         if (ammo != null) TryPick(ammo);
+    }
+
+    private float nextAuto;
+
+    /// Поместится ли хотя бы одна штука
+    private bool HasRoom(ItemDef def)
+    {
+        if (Backpack.Count < BackpackSlots) return true;
+        foreach (ItemInstance s in Backpack)
+            if (s.Def == def && s.Count < def.MaxStack) return true;
+        return false;
     }
 
     /// Стартовый набор: пистолет в руках и патроны в рюкзаке
@@ -80,8 +95,15 @@ public class Inventory : MonoBehaviour
     /// Подбор лежащего предмета. Если места нет, предмет остаётся на земле.
     public bool TryPick(ItemPickup pickup)
     {
-        if (Mirror || pickup == null) return false;
-        if (Add(pickup.Item))
+        if (Mirror || pickup == null || health.IsDead) return false;
+        int had = pickup.Item.Count;
+        string title = pickup.Item.Title;
+        bool stack = pickup.Item.IsAmmo || pickup.Item.IsHeal;
+        bool taken = Add(pickup.Item);
+        int got = stack && !taken ? had - pickup.Item.Count : had;
+        if (taken || got > 0) Picked?.Invoke(stack ? title + "  +" + got : title);
+        else Picked?.Invoke("Рюкзак полон");
+        if (taken)
         {
             if (LootManager.Instance != null) LootManager.Instance.Remove(pickup);
             return true;
@@ -91,10 +113,10 @@ public class Inventory : MonoBehaviour
         return false;
     }
 
-    /// Кнопка «подобрать»: ближайший предмет в радиусе (для игрока без фильтра, оружие заменяет текущее)
-    public bool PickupNearest(float range)
+    /// Кнопка «подобрать»: предмет, на который смотрит игрок. Оружие при занятых слотах заменяет текущее
+    public bool PickupInSight()
     {
-        ItemPickup p = LootManager.Instance != null ? LootManager.Instance.Nearest(transform.position, range) : null;
+        ItemPickup p = LootManager.Instance != null ? LootManager.Instance.InSight(transform) : null;
         if (Mirror)
         {
             if (p != null) NetRoot.SendCmd("pickup", p.Id);
@@ -225,6 +247,7 @@ public class Inventory : MonoBehaviour
 
     public void SwitchWeapon()
     {
+        if (HasFreeWeaponSlot) { Picked?.Invoke("Второго оружия нет: подберите его на земле"); return; }
         if (Mirror) { NetRoot.SendCmd("switch", 0); return; }
         for (int step = 1; step <= Weapons.Length; step++)
         {
@@ -239,6 +262,7 @@ public class Inventory : MonoBehaviour
 
     public void SelectWeapon(int slot)
     {
+        if (Mirror) { if (slot != ActiveSlot) SwitchWeapon(); return; }
         if (slot < 0 || slot >= Weapons.Length || Weapons[slot] == null) return;
         ActiveSlot = slot;
         Changed?.Invoke();
@@ -287,21 +311,18 @@ public class Inventory : MonoBehaviour
     /// Смерть: всё, что есть, падает на землю
     public void DropEverything()
     {
+        var all = new List<ItemInstance>();
         for (int i = 0; i < Weapons.Length; i++)
         {
-            if (Weapons[i] == null) continue;
-            Drop(Weapons[i]);
+            if (Weapons[i] != null) all.Add(Weapons[i]);
             Weapons[i] = null;
         }
-        foreach (ItemInstance item in Backpack) Drop(item);
+        if (Vest != null) all.Add(Vest);
+        if (Helmet != null) all.Add(Helmet);
+        all.AddRange(Backpack);
+        Vest = Helmet = null;
         Backpack.Clear();
-        if (Vest != null) { Drop(Vest); Vest = null; }
-        if (Helmet != null) { Drop(Helmet); Helmet = null; }
+        if (LootManager.Instance != null) LootManager.Instance.DropRing(all, transform.position);
         Changed?.Invoke();
-    }
-
-    private void Drop(ItemInstance item)
-    {
-        if (LootManager.Instance != null) LootManager.Instance.Drop(item, transform.position);
     }
 }

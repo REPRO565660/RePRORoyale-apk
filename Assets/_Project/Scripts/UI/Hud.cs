@@ -18,7 +18,6 @@ public class Hud : MonoBehaviour
     [SerializeField] private GameObject resultPanel;
     [SerializeField] private TMP_Text resultText;
 
-    private const float PickRange = 2.5f;
     private bool shown;
     private InventoryPanel bag;
 
@@ -77,7 +76,7 @@ public class Hud : MonoBehaviour
             return;
         }
 
-        ItemPickup near = LootManager.Instance != null ? LootManager.Instance.Nearest(p.transform.position, PickRange) : null;
+        ItemPickup near = LootManager.Instance != null ? LootManager.Instance.InSight(p.transform) : null;
         if (near == null)
         {
             promptText.text = "";

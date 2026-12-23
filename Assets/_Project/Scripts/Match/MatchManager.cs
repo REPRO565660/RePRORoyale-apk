@@ -77,6 +77,7 @@ public class MatchManager : MonoBehaviour
 
         LootManager.Instance.SpawnInitial(island);
         SpawnHostOrSolo();
+        foreach (Health h in Entities) LootManager.Instance.SpawnStarter(h.transform.position);
         Spawned = true;
         if (net != null) net.BeginHost(island.SpawnPoints.GetRange(0, TotalPlayers).ToArray());
     }

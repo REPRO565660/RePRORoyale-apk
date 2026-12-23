@@ -8,7 +8,7 @@ public class TouchInput : MonoBehaviour
 {
     public static TouchInput Instance { get; private set; }
 
-    [SerializeField] private float joystickRadius = 90f;   // пикселей до полного отклонения
+    [SerializeField] private float joystickRadius = 120f;   // до полного отклонения, в точках экрана высотой 1080
 
     public Vector2 Move { get; private set; }
     public Vector2 LookDelta { get; private set; }
@@ -55,6 +55,7 @@ public class TouchInput : MonoBehaviour
         if (!Input.touchSupported || SimFire || SimMove != Vector2.zero) ReadDesktop();
 #endif
         float half = Screen.width * 0.5f;
+        float unit = 1080f / Mathf.Max(1, Screen.height);     // на всех экранах одинаковая чувствительность
 
         foreach (Touch t in Input.touches)
         {
@@ -79,9 +80,9 @@ public class TouchInput : MonoBehaviour
                     // Палец на кнопке огня тоже водит прицелом: можно стрелять и целиться одним пальцем
                     if (touchFire && lookFinger < 0 && t.fingerId != moveFinger && t.position.x >= half) lookFinger = t.fingerId;
                     if (t.fingerId == moveFinger)
-                        Move = Vector2.ClampMagnitude((t.position - moveOrigin) / joystickRadius, 1f);
+                        Move = Vector2.ClampMagnitude((t.position - moveOrigin) * unit / joystickRadius, 1f);
                     else if (t.fingerId == lookFinger)
-                        LookDelta += t.deltaPosition;
+                        LookDelta += t.deltaPosition * unit;
                     break;
 
                 case TouchPhase.Ended:
@@ -161,6 +162,6 @@ public class TouchInput : MonoBehaviour
         if (c != null) c.ToggleView();
     }
     public void OnReloadButton() => Player?.GetComponent<PlayerShooter>()?.Reload();
-    public void OnPickupButton() => Player?.GetComponent<Inventory>()?.PickupNearest(2.5f);
+    public void OnPickupButton() => Player?.GetComponent<Inventory>()?.PickupInSight();
     public void OnSwitchWeaponButton() => Player?.GetComponent<Inventory>()?.SwitchWeapon();
 }

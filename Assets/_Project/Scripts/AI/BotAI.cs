@@ -46,6 +46,12 @@ public class BotAI : MonoBehaviour
             if (agent.isOnNavMesh) agent.isStopped = true;
             return;
         }
+        if (!agent.isOnNavMesh)
+        {
+            // Сошёл с сетки проходимости: вернуть, иначе каждый кадр — ошибка навигации
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit back, 8f, NavMesh.AllAreas)) agent.Warp(back.position);
+            return;
+        }
         if (model == null) model = GetComponent<SoldierModel>();
         model.Aiming = target != null;
         agent.updateRotation = target == null;

@@ -17,6 +17,8 @@ public class IslandBuilder : MonoBehaviour
     public float Radius => size * 0.5f;
     public readonly List<Vector3> SpawnPoints = new List<Vector3>();
     public readonly List<Vector3> PoiCenters = new List<Vector3>();
+    /// Где лежат вещи: у дверей и стен домов, у контейнеров
+    public readonly List<Vector3> LootPoints = new List<Vector3>();
 
     private System.Random art;                                       // своя случайность: картинка не сбивает карту
     private readonly List<Vector4> taken = new List<Vector4>();      // занятые круги: x, z, радиус
@@ -29,6 +31,7 @@ public class IslandBuilder : MonoBehaviour
         art = new System.Random(seed);
         ArtLib.Load();
         PoiCenters.Clear();
+        LootPoints.Clear();
         taken.Clear();
         WorldArt.Built.Clear();
         Roads.Clear();
@@ -115,6 +118,9 @@ public class IslandBuilder : MonoBehaviour
                     var box = new Vector3(w, h, d);
                     Solid(transform, "Дом", p + Vector3.up * h * 0.5f, q, box);
                     WorldArt.House(transform, p, q, box, art, plant);
+                    LootPoints.Add(p + q * new Vector3(Rnd(1.2f, w * 0.45f) * (art.Next(2) * 2 - 1), 0f, -d * 0.5f - 1.1f));
+                    LootPoints.Add(p + q * new Vector3((w * 0.5f + 1.1f) * (art.Next(2) * 2 - 1), 0f, Rnd(-0.4f, 0.4f) * d));
+                    LootPoints.Add(p + q * new Vector3(Rnd(-0.4f, 0.4f) * w, 0f, d * 0.5f + 1.2f));
                     Take(p, r * 0.94f);
 
                     if (plant)
@@ -307,6 +313,7 @@ public class IslandBuilder : MonoBehaviour
         Quaternion q = Quaternion.Euler(0f, Mathf.Round(angle / 90f) * 90f + Rnd(-7f, 7f), 0f);
         Solid(transform, "Контейнер", p + Vector3.up * 1.3f, q, new Vector3(6f, 2.6f, 2.4f));
         WorldArt.Container(transform, p, q, art.Next(4));
+        LootPoints.Add(p + q * new Vector3(Rnd(-2f, 2f), 0f, 2f * (art.Next(2) * 2 - 1)));
         if (art.NextDouble() > 0.3) return;
         Quaternion q2 = q * Quaternion.Euler(0f, Rnd(-9f, 9f), 0f);
         Solid(transform, "Контейнер", p + Vector3.up * 3.9f, q2, new Vector3(6f, 2.6f, 2.4f));
@@ -419,7 +426,7 @@ public class IslandBuilder : MonoBehaviour
         for (int attempt = 0; attempt < 3000 && SpawnPoints.Count < spawnCount; attempt++)
         {
             Vector3 p = RandomPoint(Radius * 0.85f);
-            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 2f, NavMesh.AllAreas)) continue;
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 2f, NavMesh.AllAreas) || hit.position.y > 0.4f) continue;     // не на ящике
 
             bool farEnough = true;
             foreach (Vector3 s in SpawnPoints)

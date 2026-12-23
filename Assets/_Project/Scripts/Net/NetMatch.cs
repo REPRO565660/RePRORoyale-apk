@@ -8,7 +8,7 @@ public class NetMatch : MonoBehaviour
 {
     private const float SnapshotInterval = 0.1f;   // мир 10 раз в секунду
     private const float InputInterval = 0.066f;    // своё положение около 15 раз в секунду
-    private const float PickupReach = 3f;          // дальше не подберёшь (проверка на хосте)
+    private const float PickupReach = 4f;          // дальше не подберёшь (проверка на хосте)
 
     private MatchManager match;
     private LootManager loot;

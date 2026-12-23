@@ -76,6 +76,10 @@ public class ViewModel : MonoBehaviour
 
     public void Land() => land = 1f;
 
+    /// Оружие рядом с камерой и видно (для самопроверки игры)
+    public bool InPlace => space.gameObject.activeInHierarchy && weaponMesh.sharedMesh != null
+        && (weaponBone.position - cam.transform.position).sqrMagnitude < 1f;
+
     /// Гильза из окна выброса
     public void EjectShell()
     {
@@ -131,10 +135,18 @@ public class ViewModel : MonoBehaviour
         bobW = Mathf.MoveTowards(bobW, grounded ? Mathf.Clamp01(speed / 5f) : 0f, dt * 5f);
         bobT += dt * (4.5f + speed * 1.25f);
         sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(look * 0.10f, 4f), 1f - Mathf.Exp(-10f * dt));
-        kickVel += (-kickPos * 260f - kickVel * 22f) * dt;
-        kickPos += kickVel * dt;
-        kickRotVel += (-kickRot * 240f - kickRotVel * 20f) * dt;
-        kickRot += kickRotVel * dt;
+        // Шаг не больше 1/90 с: при 15 кадрах в секунду и меньше пружина разлеталась и оружие пропадало с экрана
+        int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 90f), 1, 45);
+        float step = dt / steps;
+        for (int i = 0; i < steps; i++)
+        {
+            kickVel += (-kickPos * 260f - kickVel * 22f) * step;
+            kickPos += kickVel * step;
+            kickRotVel += (-kickRot * 240f - kickRotVel * 20f) * step;
+            kickRot += kickRotVel * step;
+        }
+        kickPos = Mathf.Clamp(kickPos, -0.12f, 0.05f);
+        kickRot = Mathf.Clamp(kickRot, -14f, 6f);
         land = Mathf.MoveTowards(land, 0f, dt * 4f);
 
         Vector3 hip = pistol ? new Vector3(0.085f, -0.165f, 0.43f) : new Vector3(0.115f, -0.185f, 0.30f);
