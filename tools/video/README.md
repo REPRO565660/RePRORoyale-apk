@@ -36,7 +36,8 @@ python3 tools/video/fastvideo.py final project.json   # final.mp4: 1080p, 30 fps
 | `duration` | секунды; с `say` можно не указывать, длину задаст голос |
 | `start` | с какой секунды брать видео |
 | `motion` | для картинок: `zoom-in`, `zoom-out`, `none` |
-| `text`, `text_position` | титр и место: `top`, `center`, `bottom` |
+| `text`, `text_position` | титр и место: `top`, `center`, `bottom` или доля высоты кадра, например `0.3` |
+| `text_size` | размер титра, `1` - обычный, `1.6` - для названия |
 | `fade` | плавное появление и исчезновение, секунды |
 
 Пути считаются от папки с `project.json`. Звук из видеофайлов не берётся.

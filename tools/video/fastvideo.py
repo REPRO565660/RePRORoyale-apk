@@ -20,7 +20,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-VERSION = 1  # увеличить при изменении рендера: старый кэш станет недействительным
+VERSION = 2  # увеличить при изменении рендера: старый кэш станет недействительным
 PROFILES = {
     "draft": {"short": 540, "fps": 12, "preset": "ultrafast", "crf": 28, "oversample": 1},
     "final": {"short": 1080, "fps": 30, "preset": "veryfast", "crf": 20, "oversample": 2},
@@ -112,12 +112,14 @@ def scene_command(scene, size, prof, font, tmp, threads, out, still):
         vf = [cover.format(w, h), f"fps={fps}", "tpad=stop=-1:stop_mode=clone"]
 
     if scene.get("text"):
-        fs = round(w * 0.07 if w <= h else h * 0.08)
+        fs = round((w * 0.07 if w <= h else h * 0.08) * float(scene.get("text_size", 1)))
         chars = max(8, int(w * 0.86 / (fs * 0.6)))
-        lines = [l for part in scene["text"].split("\n") for l in (textwrap.wrap(part, chars) or [""])]
+        lines = [l for part in scene["text"].split("\n") for l in (textwrap.wrap(part, chars, break_on_hyphens=False) or [""])]
         (Path(tmp) / "text.txt").write_text("\n".join(lines), encoding="utf-8")
         (Path(tmp) / "font").symlink_to(font)
-        y = {"top": "h*0.14", "center": "(h-text_h)/2"}.get(scene.get("text_position"), "h*0.78-text_h")
+        pos = scene.get("text_position", "bottom")
+        y = f"h*{pos}" if isinstance(pos, (int, float)) else {
+            "top": "h*0.14", "center": "(h-text_h)/2"}.get(pos, "h*0.78-text_h")
         vf.append(f"drawtext=fontfile=font:textfile=text.txt:expansion=none:fontsize={fs}:"
                   f"fontcolor=white:borderw={max(2, fs // 14)}:bordercolor=black@0.85:"
                   f"line_spacing={fs // 5}:text_align=C:x=(w-text_w)/2:y={y}")
