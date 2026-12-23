@@ -527,8 +527,8 @@ public static class ReproBuild
         layout.spacing = new Vector2(10f, 10f);
         layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         layout.constraintCount = 4;
-        TMP_Text equip = AddText(MakeRect(invPanel, "Экипировка", new Vector2(0.5f, 0.5f), new Vector2(430f, 40f), new Vector2(360f, 290f)),
-            "", 26f, TextAlignmentOptions.TopLeft);
+        TMP_Text equip = AddText(MakeRect(invPanel, "Экипировка", new Vector2(0.5f, 0.5f), new Vector2(428f, 40f), new Vector2(404f, 290f)),
+            "", 25f, TextAlignmentOptions.TopLeft);
         Button invClose = MakeButton(invPanel, "Закрыть", new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(300f, 90f), 36f);
         AddClick(invClose, inventory.TogglePanel);
         invPanel.gameObject.SetActive(false);

@@ -40,10 +40,10 @@ public class NetRoot : MonoBehaviour
 
     public static void SendCmd(string kind, int value) => SendToHost("cmd", new CmdMsg { kind = kind, value = value });
 
-    public static void SendShot(Ray r) => SendToHost("shot", new ShotMsg
+    public static void SendShot(Ray r, bool aim) => SendToHost("shot", new ShotMsg
     {
         ox = r.origin.x, oy = r.origin.y, oz = r.origin.z,
-        dx = r.direction.x, dy = r.direction.y, dz = r.direction.z,
+        dx = r.direction.x, dy = r.direction.y, dz = r.direction.z, aim = aim,
     });
 
     private void Awake()

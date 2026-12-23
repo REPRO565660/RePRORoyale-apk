@@ -54,26 +54,30 @@ public class Health : MonoBehaviour
     }
 
     /// Клиент по Wi-Fi: состояние приходит с хоста. Урон и смерть здесь не считаются.
-    public void ApplyNet(float hp, float vest, float helmet, int kills, int place, bool won)
+    public void ApplyNet(float hp, float vest, float helmet, int kills, int place, bool won, Health by)
     {
         float lost = CurrentHealth - hp;
         bool wasAlive = !IsDead;
         CurrentHealth = hp;
+        LastAttacker = by;
         CurrentVest = vest;
         CurrentHelmet = helmet;
         Kills = kills;
         Place = place;
         Won = won;
         Changed?.Invoke();
-        if (lost > 0.5f && wasAlive) AnyDamage?.Invoke(this, lost, BodyPart.Chest, null);
+        if (lost > 0.5f && wasAlive) AnyDamage?.Invoke(this, lost, BodyPart.Chest, by);
         if (wasAlive && IsDead) AnyDeath?.Invoke(this, false);
     }
 
     /// Клиент по Wi-Fi: только здоровье (для других игроков и ботов)
-    public void SetNetHp(float hp)
+    public void SetNetHp(float hp, Health by)
     {
+        float lost = IsDead ? 0f : CurrentHealth - hp;
         bool died = !IsDead && hp <= 0f;
         CurrentHealth = hp;
+        LastAttacker = by;
+        if (lost > 0.5f && by != null) AnyDamage?.Invoke(this, lost, BodyPart.Chest, by);
         if (died) AnyDeath?.Invoke(this, false);
     }
 

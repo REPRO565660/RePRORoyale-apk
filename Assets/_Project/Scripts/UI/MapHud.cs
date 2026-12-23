@@ -104,7 +104,7 @@ public class MapHud : MonoBehaviour
             Mark(frame, IslandBuilder.PoiNames[i].ToUpperInvariant(), p + new Vector2(1.5f, -1.5f), 27f, 0.9f).color = new Color(0f, 0f, 0f, 0.9f);
             Mark(frame, IslandBuilder.PoiNames[i].ToUpperInvariant(), p, 27f, 1f);
         }
-        zoneText = CombatHud.Text(root, "Зона", new Vector2(0.5f, 0.5f), new Vector2(420f, 420f), new Vector2(BigSize * 0.5f + 230f, 0f), 26f, TextAlignmentOptions.Left);
+        zoneText = CombatHud.Text(root, "Зона", new Vector2(0.5f, 0.5f), new Vector2(300f, 420f), new Vector2(BigSize * 0.5f + 172f, 0f), 26f, TextAlignmentOptions.Left);
         big = root.gameObject;
         big.SetActive(false);
     }

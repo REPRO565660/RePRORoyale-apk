@@ -109,13 +109,15 @@ public class LanHost : MonoBehaviour
         for (int i = peers.Count - 1; i >= 0; i--)
         {
             Peer p = peers[i];
-            bool drop = !p.Conn.Connected || Time.unscaledTime - p.LastSeen > 8f;
+            bool drop = false;
             while (!drop && p.Conn.Inbox.TryDequeue(out Envelope env))
             {
                 p.LastSeen = Time.unscaledTime;
                 try { if (!Handle(p, env)) drop = true; }
                 catch (Exception e) { Debug.LogWarning("Сообщение от участника: " + e.Message); }
             }
+            // Сначала письма, потом срок: после загрузки сцены они уже лежат в очереди
+            drop |= !p.Conn.Connected || Time.unscaledTime - p.LastSeen > (InMatch ? 20f : 8f);
             if (drop) Drop(i);
         }
 
@@ -223,6 +225,7 @@ public class LanHost : MonoBehaviour
         }
 
         bots = Mathf.Clamp(botCount, 0, NetLimits.MaxEntities - names.Count);
+        if (names.Count + bots < 2) bots = 1;      // одному матч не закончить
         string[] arr = names.ToArray();
         foreach (Peer p in peers)
         {

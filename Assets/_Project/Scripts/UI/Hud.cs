@@ -74,7 +74,7 @@ public class Hud : MonoBehaviour
 
         ItemInstance active = inv.ActiveWeapon;
         if (active == null) ammoText.text = "Без оружия";
-        else ammoText.text = $"<size=150%><b>{w.Ammo}</b></size> / {w.Reserve}\n<size=75%>{active.Title}{(w.IsReloading ? "  перезарядка…" : "")}</size>";
+        else ammoText.text = $"<size=150%><b>{w.Ammo}</b></size> / {w.Reserve}\n<size=75%>{(w.IsReloading ? "перезарядка…" : active.Title)}</size>";
 
         if (inv.IsUsing)
         {
@@ -94,6 +94,9 @@ public class Hud : MonoBehaviour
 
     private void OnEnded(bool won, int place)
     {
+        if (bag != null && bag.IsOpen) bag.TogglePanel();
+        if (MapHud.IsOpen) MapHud.Toggle();
+        if (settings != null && settings.IsOpen) settings.Close();
         StartCoroutine(ShowResult(won, place));
     }
 
@@ -101,6 +104,8 @@ public class Hud : MonoBehaviour
     private IEnumerator ShowResult(bool won, int place)
     {
         yield return new WaitForSecondsRealtime(3.4f);
+        Transform again = resultPanel.transform.Find("Играть снова");
+        if (again != null) again.gameObject.SetActive(!NetSession.Active);     // по Wi-Fi матч заново начинает хост из лобби
         resultPanel.SetActive(true);
         shown = true;
         string kills = $"\nУбийств: {match.Kills}";

@@ -268,7 +268,6 @@ public class LanLobby : MonoBehaviour
             SetStatus("Выберите матч из списка или введите IP хоста");
             return;
         }
-        NetRoot.Instance.Discovery.StopListening();
         NetRoot.Instance.Join(address, PlayerName());
         SetStatus("Подключаемся к " + address + "…");
     }

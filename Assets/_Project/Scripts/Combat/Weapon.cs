@@ -29,15 +29,22 @@ public class Weapon : MonoBehaviour
     /// Связь с инвентарём; отдельно — для снимков в редакторе, где Awake не вызывается
     public void Bind() => inventory = GetComponent<Inventory>();
 
-    public bool TryFire(Ray aim, Health owner)
+    public bool TryFire(Ray aim, Health owner, float slack = 0f)
     {
         ItemInstance w = Item;
-        if (w == null || IsReloading || owner == null || Time.time < nextShot) return false;
+        if (w == null || IsReloading || owner == null || Time.time < nextShot - slack) return false;
         if (inventory.Mirror)
         {
             // Клиент по Wi-Fi: выстрел считает хост, здесь только темп и отправка луча
+            if (w.Mag <= 0)
+            {
+                nextShot = Time.time + 0.4f;
+                Reload();
+                return false;
+            }
+            w.Mag--;        // до следующего снимка с хоста
             nextShot = Time.time + 1f / w.Def.Stats.FireRate;
-            NetRoot.SendShot(aim);
+            NetRoot.SendShot(aim, Precise);
             ShowMuzzle(w, owner, aim.direction);
             ShootRay(aim, w.Def.Stats.Range, 0f, owner, true);      // только показ, урон считает хост
             return true;
@@ -50,7 +57,7 @@ public class Weapon : MonoBehaviour
 
         WeaponStats s = w.Def.Stats;
         w.Mag--;
-        nextShot = Time.time + 1f / s.FireRate;
+        nextShot = Mathf.Max(nextShot, Time.time - slack) + 1f / s.FireRate;
         float damage = s.Damage * w.DamageMultiplier;
         float spread = s.Spread * (Precise ? (s.Pellets > 1 ? 0.8f : 0.35f) : 1f);
         ShowMuzzle(w, owner, aim.direction);

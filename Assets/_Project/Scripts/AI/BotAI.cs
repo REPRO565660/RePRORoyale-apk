@@ -66,6 +66,7 @@ public class BotAI : MonoBehaviour
         }
 
         TryEquipArmor();
+        if (weapon.Ammo <= 0 && weapon.Reserve <= 0) TakeLoadedWeapon();
 
         // Вне зоны — приоритет: спешим внутрь
         if (!zone.Contains(transform.position))
@@ -153,6 +154,19 @@ public class BotAI : MonoBehaviour
         return first == who;
     }
 
+    /// Патроны к этому оружию кончились: достаёт другое, для которого они есть
+    private void TakeLoadedWeapon()
+    {
+        for (int i = 0; i < inventory.Weapons.Length; i++)
+        {
+            ItemInstance w = inventory.Weapons[i];
+            if (w == null || i == inventory.ActiveSlot) continue;
+            if (w.Mag <= 0 && inventory.CountAmmo(w.Def.Stats.AmmoType) <= 0) continue;
+            inventory.SelectWeapon(i);
+            return;
+        }
+    }
+
     private void Shoot()
     {
         if (inventory.IsUsing) return;      // во время лечения не стреляет
@@ -175,6 +189,8 @@ public class BotAI : MonoBehaviour
     }
 
     /// Подбор предметов. true — бот идёт к предмету.
+    private float lootGiveUp;
+
     private bool TryLoot()
     {
         LootManager loot = LootManager.Instance;
@@ -191,6 +207,13 @@ public class BotAI : MonoBehaviour
             lootTarget = loot.Nearest(transform.position, lootRange,
                 p => !p.Item.IsWeapon || inventory.HasFreeWeaponSlot);
             if (lootTarget == null) return false;
+            lootGiveUp = Time.time + 25f;
+        }
+        if (Time.time > lootGiveUp)      // до вещи не дойти: не стоим возле неё весь матч
+        {
+            lootTarget = null;
+            nextLootSearch = Time.time + lootRetryDelay * 3f;
+            return false;
         }
 
         Vector3 d = lootTarget.transform.position - transform.position;

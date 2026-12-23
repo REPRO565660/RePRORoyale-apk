@@ -76,7 +76,9 @@ public class InventoryPanel : MonoBehaviour
         label.rectTransform.anchorMax = Vector2.one;
         label.rectTransform.offsetMin = Vector2.zero;
         label.rectTransform.offsetMax = Vector2.zero;
-        label.fontSize = 22f;
+        label.enableAutoSizing = true;      // длинные названия мельче, а не поверх соседей
+        label.fontSizeMin = 14f;
+        label.fontSizeMax = 22f;
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
         label.text = "";

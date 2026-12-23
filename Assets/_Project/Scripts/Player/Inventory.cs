@@ -100,7 +100,7 @@ public class Inventory : MonoBehaviour
         string title = pickup.Item.Title;
         bool stack = pickup.Item.IsAmmo || pickup.Item.IsHeal;
         bool taken = Add(pickup.Item);
-        int got = stack && !taken ? had - pickup.Item.Count : had;
+        int got = taken ? had : stack ? had - pickup.Item.Count : 0;
         if (taken || got > 0) Picked?.Invoke(stack ? title + "  +" + got : title);
         else Picked?.Invoke("Рюкзак полон");
         if (taken)
@@ -166,11 +166,13 @@ public class Inventory : MonoBehaviour
     {
         bool isVest = item.Kind == ItemKind.Vest;
         ItemInstance current = isVest ? Vest : Helmet;
-        if (current != null && item.ArmorValue <= current.ArmorValue)
+        float worn = isVest ? health.CurrentVest : health.CurrentHelmet;
+        if (current != null && item.ArmorLeft <= worn)
             return AddBackpackItem(item);
+        if (current != null) current.Left = worn;
 
         EquipArmor(item);
-        if (current != null && !AddBackpackItem(current) && LootManager.Instance != null)
+        if (current != null && current.Left > 0f && !AddBackpackItem(current) && LootManager.Instance != null)
             LootManager.Instance.Drop(current, transform.position);
         return true;
     }
@@ -180,12 +182,12 @@ public class Inventory : MonoBehaviour
         if (item.Kind == ItemKind.Vest)
         {
             Vest = item;
-            health.EquipVest(item.ArmorValue);
+            health.EquipVest(item.ArmorLeft);
         }
         else
         {
             Helmet = item;
-            health.EquipHelmet(item.ArmorValue);
+            health.EquipHelmet(item.ArmorLeft);
         }
     }
 
@@ -202,7 +204,8 @@ public class Inventory : MonoBehaviour
         if (Mirror) { NetRoot.SendCmd("use", index); return; }
         if (IsUsing || health.IsDead || index < 0 || index >= Backpack.Count) return;
         ItemInstance item = Backpack[index];
-        if (item.IsHeal) StartCoroutine(UseRoutine(item));
+        if (item.IsHeal && health.CurrentHealth >= health.MaxHealth) Picked?.Invoke("Здоровье полное");
+        else if (item.IsHeal) StartCoroutine(UseRoutine(item));
         else if (item.IsArmor) EquipFromBackpack(item);
     }
 
@@ -239,9 +242,10 @@ public class Inventory : MonoBehaviour
     {
         bool isVest = item.Kind == ItemKind.Vest;
         ItemInstance old = isVest ? Vest : Helmet;
+        if (old != null) old.Left = isVest ? health.CurrentVest : health.CurrentHelmet;
         Backpack.Remove(item);
         EquipArmor(item);
-        if (old != null) Backpack.Add(old);
+        if (old != null && old.Left > 0f) Backpack.Add(old);
         Changed?.Invoke();
     }
 

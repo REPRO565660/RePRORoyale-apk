@@ -10,7 +10,7 @@ public static class NetPorts
 {
     public const int Discovery = 47787;        // UDP: объявление матчей (отдельно от Tactical Strike)
     public const int Game = 7787;              // TCP: лобби и игра
-    public const int Version = 1;              // несовместимые версии отклоняются при подключении
+    public const int Version = 2;              // несовместимые версии отклоняются при подключении
     public const string Tag = "reprorayale";   // метка в UDP-объявлении, чтобы не путать игры
 }
 
@@ -30,8 +30,8 @@ public static class NetLimits
 [Serializable] public class LobbyEntry { public string name; public int slot; }
 [Serializable] public class LobbyMsg { public LobbyEntry[] players; public int bots; }
 [Serializable] public class StartMsg { public string map; public int you; public int bots; public string[] names; }
-[Serializable] public class InputMsg { public float x, y, z, yaw; }
-[Serializable] public class ShotMsg { public float ox, oy, oz, dx, dy, dz; }
+[Serializable] public class InputMsg { public float x, y, z, yaw; public bool crouch; }
+[Serializable] public class ShotMsg { public float ox, oy, oz, dx, dy, dz; public bool aim; }
 [Serializable] public class CmdMsg { public string kind; public int value; }
 
 /// Предмет на земле: точка и содержимое, чтобы клиент создал такой же
@@ -58,6 +58,8 @@ public class EntityState
     public bool a;             // жив
     public float h;            // здоровье
     public string w;           // Id оружия в руках
+    public bool c;             // присел
+    public int k = -1;         // кто нанёс последний урон: индекс участника, −1 — зона
     public int s;              // счётчик выстрелов: по нему клиент рисует стрельбу
 }
 
@@ -80,6 +82,7 @@ public class SelfMsg
 {
     public float hp, vestHp, helmetHp;
     public int kills, place, active;
+    public int by = -1;        // кто нанёс последний урон, −1 — зона
     public bool won, matchOver, reloading, isUsing;
     public ItemMsg[] weapons;
     public ItemMsg[] backpack;
@@ -146,6 +149,7 @@ public class NetConnection : IDisposable
     {
         tcp = client;
         tcp.NoDelay = true;
+        tcp.SendTimeout = 1500;     // пропавший телефон не должен останавливать игру хоста
         stream = tcp.GetStream();
         new Thread(ReadLoop) { IsBackground = true }.Start();
     }

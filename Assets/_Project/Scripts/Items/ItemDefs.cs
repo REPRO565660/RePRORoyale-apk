@@ -58,6 +58,10 @@ public class ItemInstance
     /// Урон оружия по редкости
     public float DamageMultiplier => Grade switch { Rarity.Rare => 1.15f, Rarity.Epic => 1.3f, _ => 1f };
 
+    /// Сколько защиты осталось; меньше нуля — новая вещь
+    public float Left = -1f;
+    public float ArmorLeft => Left < 0f ? ArmorValue : Left;
+
     /// Защита жилета и шлема по редкости
     public float ArmorValue => Def.Value * (Grade switch { Rarity.Rare => 1.5f, Rarity.Epic => 2f, _ => 1f });
 

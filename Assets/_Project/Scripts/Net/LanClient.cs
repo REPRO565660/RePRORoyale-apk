@@ -86,7 +86,7 @@ public class LanClient : MonoBehaviour
         }
 
         if (!conn.Connected) { Fail("Соединение с хостом потеряно"); return; }
-        if (Time.unscaledTime - lastReceive > 6f) { Fail("Хост не отвечает"); return; }
+        if (Time.unscaledTime - lastReceive > (NetSession.Active ? 20f : 6f)) { Fail("Хост не отвечает"); return; }
 
         if (Time.unscaledTime >= nextPing)
         {

@@ -13,11 +13,12 @@ public class RemoteVisual : MonoBehaviour
     private int pending;
     private SoldierModel model;
 
-    public void SetState(Vector3 position, float yaw, bool isAlive, string weapon, int shotCount)
+    public void SetState(Vector3 position, float yaw, bool isAlive, string weapon, int shotCount, bool crouch)
     {
         if (model == null) model = GetComponent<SoldierModel>();
         target = position;
         targetYaw = yaw;
+        if (model != null) model.Crouching = crouch;
         if (!seen)
         {
             seen = true;

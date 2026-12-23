@@ -235,6 +235,8 @@ static class JniCall
         {
             if (m.Name != name || m.IsGenericMethodDefinition != generic) continue;
             if (m.GetParameters().Length != paramCount) continue;
+            if (m.GetParameters()[0].ParameterType != typeof(string)) continue;     // есть перегрузки с IntPtr
+            if (generic && (m.GetGenericArguments().Length != 1 || m.ReturnType == typeof(void))) continue;
             if (!generic && m.ReturnType != typeof(void)) continue;
             return m;
         }

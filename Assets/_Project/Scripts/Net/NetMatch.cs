@@ -107,6 +107,8 @@ public class NetMatch : MonoBehaviour
                 i = i, x = p.x, y = p.y, z = p.z,
                 r = h.transform.eulerAngles.y,
                 a = !h.IsDead,
+                c = h.AimHeight < 1f,
+                k = h.LastAttacker != null ? match.Entities.IndexOf(h.LastAttacker) : -1,
                 h = h.CurrentHealth,
                 w = weapon != null && weapon.Item != null ? weapon.Item.Def.Id : "",
                 s = weapon != null ? weapon.ShotCount : 0,
@@ -125,6 +127,7 @@ public class NetMatch : MonoBehaviour
         var s = new SelfMsg
         {
             hp = h.CurrentHealth,
+            by = h.LastAttacker != null ? match.Entities.IndexOf(h.LastAttacker) : -1,
             vestHp = h.CurrentVest,
             helmetHp = h.CurrentHelmet,
             kills = h.Kills,
@@ -156,7 +159,7 @@ public class NetMatch : MonoBehaviour
             case "input":
             {
                 InputMsg m = JsonUtility.FromJson<InputMsg>(env.j);
-                if (h.TryGetComponent(out NetAvatar avatar)) avatar.SetInput(new Vector3(m.x, m.y, m.z), m.yaw);
+                if (h.TryGetComponent(out NetAvatar avatar)) avatar.SetInput(new Vector3(m.x, m.y, m.z), m.yaw, m.crouch);
                 break;
             }
             case "shot":
@@ -164,7 +167,11 @@ public class NetMatch : MonoBehaviour
                 ShotMsg s = JsonUtility.FromJson<ShotMsg>(env.j);
                 Vector3 dir = new Vector3(s.dx, s.dy, s.dz);
                 if (dir.sqrMagnitude > 0.0001f)
-                    h.GetComponent<Weapon>().TryFire(new Ray(new Vector3(s.ox, s.oy, s.oz), dir.normalized), h);
+                {
+                    Weapon gun = h.GetComponent<Weapon>();
+                    gun.Precise = s.aim;
+                    gun.TryFire(new Ray(new Vector3(s.ox, s.oy, s.oz), dir.normalized), h, 0.25f);
+                }
                 break;
             }
             case "cmd":
@@ -228,7 +235,7 @@ public class NetMatch : MonoBehaviour
         {
             nextInput = Time.time + InputInterval;
             Vector3 p = me.transform.position;
-            NetRoot.SendToHost("input", new InputMsg { x = p.x, y = p.y, z = p.z, yaw = me.transform.eulerAngles.y });
+            NetRoot.SendToHost("input", new InputMsg { x = p.x, y = p.y, z = p.z, yaw = me.transform.eulerAngles.y, crouch = me.IsCrouching });
         }
 
         WorldMsg world = NetSession.World;
@@ -258,15 +265,17 @@ public class NetMatch : MonoBehaviour
         {
             if (e.i < 0 || e.i >= match.Entities.Count || e.i == NetSession.You) continue;
             Health h = match.Entities[e.i];
-            h.SetNetHp(e.h);
-            if (h.TryGetComponent(out RemoteVisual v)) v.SetState(new Vector3(e.x, e.y, e.z), e.r, e.a, e.w, e.s);
+            h.SetNetHp(e.h, Who(e.k));
+            if (h.TryGetComponent(out RemoteVisual v)) v.SetState(new Vector3(e.x, e.y, e.z), e.r, e.a, e.w, e.s, e.c);
         }
     }
+
+    private Health Who(int i) => i >= 0 && i < match.Entities.Count ? match.Entities[i] : null;
 
     private void ApplySelf(SelfMsg s)
     {
         Health h = match.Player.Health;
-        h.ApplyNet(s.hp, s.vestHp, s.helmetHp, s.kills, s.place, s.won);
+        h.ApplyNet(s.hp, s.vestHp, s.helmetHp, s.kills, s.place, s.won, Who(s.by));
 
         var weapons = new ItemInstance[s.weapons.Length];
         for (int i = 0; i < weapons.Length; i++) weapons[i] = FromMsg(s.weapons[i]);

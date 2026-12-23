@@ -55,6 +55,7 @@ public class SettingsPanel : MonoBehaviour
     public void Close()
     {
         GameSettings.Save();
+        if (controls != null) controls.gameObject.SetActive(false);
         gameObject.SetActive(false);
         Pause(false);
         if (PadInput.Active) PadInput.Focus(inMatch ? null : opener);
@@ -72,7 +73,7 @@ public class SettingsPanel : MonoBehaviour
 
     private void Build(RectTransform root, System.Action quit)
     {
-        TMP_Text title = ControlsPanel.Text(root, inMatch ? "ПАУЗА И НАСТРОЙКИ" : "НАСТРОЙКИ", new Vector2(-450f, 405f), new Vector2(840f, 70f), 54f, TextAlignmentOptions.Left);
+        TMP_Text title = ControlsPanel.Text(root, inMatch ? "ПАУЗА И НАСТРОЙКИ" : "НАСТРОЙКИ", new Vector2(-405f, 405f), new Vector2(780f, 70f), 54f, TextAlignmentOptions.Left);
         title.fontStyle = FontStyles.Bold;
 
         Percent(root, 0, 0, "Музыка", () => GameSettings.Music, v => { GameSettings.Music = v; Sfx.ApplyVolumes(); }, 0f, 1f);
@@ -88,8 +89,8 @@ public class SettingsPanel : MonoBehaviour
         Switch(root, 1, 2, "Показывать кадры", () => GameSettings.ShowFps, v => GameSettings.ShowFps = v);
         Switch(root, 1, 3, "Второй «Огонь» слева", () => GameSettings.LeftFire, v => { GameSettings.LeftFire = v; CombatHud.RefreshButtons(); });
 
-        ControlsPanel.MakeButton(root, "Кнопки геймпада", new Vector2(-450f, -110f), new Vector2(840f, 78f), OpenControls);
-        ControlsPanel.MakeButton(root, "Сбросить настройки", new Vector2(450f, -110f), new Vector2(840f, 78f), () =>
+        ControlsPanel.MakeButton(root, "Кнопки геймпада", new Vector2(-405f, -110f), new Vector2(780f, 78f), OpenControls);
+        ControlsPanel.MakeButton(root, "Сбросить настройки", new Vector2(405f, -110f), new Vector2(780f, 78f), () =>
         {
             GameSettings.Reset();
             Sfx.ApplyVolumes();
@@ -101,8 +102,8 @@ public class SettingsPanel : MonoBehaviour
         var accent = new Color(0.80f, 0.17f, 0.58f, 0.95f);
         if (inMatch)
         {
-            ControlsPanel.MakeButton(root, "ПРОДОЛЖИТЬ", new Vector2(-450f, -290f), new Vector2(840f, 104f), Close).GetComponent<Image>().color = accent;
-            ControlsPanel.MakeButton(root, "Выйти в меню", new Vector2(450f, -290f), new Vector2(840f, 104f), () => { Close(); quit(); });
+            ControlsPanel.MakeButton(root, "ПРОДОЛЖИТЬ", new Vector2(-405f, -290f), new Vector2(780f, 104f), Close).GetComponent<Image>().color = accent;
+            ControlsPanel.MakeButton(root, "Выйти в меню", new Vector2(405f, -290f), new Vector2(780f, 104f), () => { Close(); quit(); });
         }
         else
         {
@@ -126,20 +127,20 @@ public class SettingsPanel : MonoBehaviour
     /// Строка: название, «−», значение с полосой, «+»
     private void Add(RectTransform root, int column, int row, string title, System.Func<string> text, System.Func<float> part, System.Action<int> change)
     {
-        var at = new Vector2(column == 0 ? -450f : 450f, 290f - row * 94f);
-        RectTransform line = ControlsPanel.Rect(root, title, at, new Vector2(840f, 80f));
+        var at = new Vector2(column == 0 ? -405f : 405f, 290f - row * 94f);
+        RectTransform line = ControlsPanel.Rect(root, title, at, new Vector2(780f, 80f));
         line.gameObject.AddComponent<Image>().color = new Color(0.05f, 0.08f, 0.13f, 0.86f);
-        ControlsPanel.Text(line, title, new Vector2(-215f, 0f), new Vector2(370f, 80f), 28f, TextAlignmentOptions.Left);
+        ControlsPanel.Text(line, title, new Vector2(-205f, 0f), new Vector2(340f, 80f), 28f, TextAlignmentOptions.Left);
         var r = new Row { Text = text, Part = part };
-        Button less = ControlsPanel.MakeButton(line, "−", new Vector2(20f, 0f), new Vector2(84f, 70f), () => { change(-1); Refresh(); });
-        RectTransform bar = ControlsPanel.Rect(line, "Полоса", new Vector2(196f, 0f), new Vector2(250f, 58f));
+        Button less = ControlsPanel.MakeButton(line, "−", new Vector2(8f, 0f), new Vector2(84f, 70f), () => { change(-1); Refresh(); });
+        RectTransform bar = ControlsPanel.Rect(line, "Полоса", new Vector2(168f, 0f), new Vector2(216f, 58f));
         bar.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.45f);
         r.Fill = ControlsPanel.Rect(bar, "Значение", Vector2.zero, Vector2.zero);
         r.Fill.anchorMin = Vector2.zero;
         r.Fill.offsetMin = r.Fill.offsetMax = Vector2.zero;
         r.Fill.gameObject.AddComponent<Image>().color = new Color(0.10f, 0.52f, 0.70f, 0.75f);
-        r.Value = ControlsPanel.Text(bar, "", Vector2.zero, new Vector2(250f, 58f), 28f, TextAlignmentOptions.Center);
-        ControlsPanel.MakeButton(line, "+", new Vector2(372f, 0f), new Vector2(84f, 70f), () => { change(1); Refresh(); });
+        r.Value = ControlsPanel.Text(bar, "", Vector2.zero, new Vector2(216f, 58f), 28f, TextAlignmentOptions.Center);
+        ControlsPanel.MakeButton(line, "+", new Vector2(328f, 0f), new Vector2(84f, 70f), () => { change(1); Refresh(); });
         rows.Add(r);
         if (first == null) first = less;
     }

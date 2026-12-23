@@ -23,9 +23,14 @@ public static class MapArt
     public static void Add(Kind kind, Vector3 p, float yaw, float w, float d) =>
         Marks.Add(new Mark { Kind = kind, Pos = new Vector2(p.x, p.z), Yaw = yaw, Size = new Vector2(w, d) });
 
+    private static int painted;
+
     public static void Build(float size, List<Vector3> pois)
     {
+        // Остров всегда один и тот же: рисуем карту один раз за запуск игры
+        if (Map != null && Mathf.Approximately(Size, size) && painted == Marks.Count) return;
         Size = size;
+        painted = Marks.Count;
         if (Map == null) Map = new Texture2D(Res, Res, TextureFormat.RGBA32, true) { name = "Карта", wrapMode = TextureWrapMode.Clamp };
         Map.SetPixels32(Paint(Res, size, pois));
         Map.Apply(true, false);

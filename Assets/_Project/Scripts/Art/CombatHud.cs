@@ -249,7 +249,7 @@ public class CombatHud : MonoBehaviour
         t.text = line;
         if (IsMe(killer)) t.color = new Color(1f, 0.86f, 0.45f);
         feed.Insert(0, new FeedLine { Text = t, Until = Time.time + 6f });
-        if (feed.Count > 5) Drop(5);
+        if (feed.Count > 3) Drop(3);      // ниже уже кнопки
         if (IsMe(killer) && !IsMe(dead)) Announce(headshot ? "Точно в голову" : "Противник уничтожен");
     }
 

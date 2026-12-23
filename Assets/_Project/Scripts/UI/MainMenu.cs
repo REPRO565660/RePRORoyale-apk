@@ -52,6 +52,12 @@ public class MainMenu : MonoBehaviour
 
     private SettingsPanel settings;
 
+    /// Кнопка «Назад» телефона закрывает настройки
+    private void LateUpdate()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape) && settings != null && settings.IsOpen) settings.Close();
+    }
+
     /// Открыто окно поверх меню: выделение геймпада остаётся в нём
     public bool HasWindow => (controls != null && controls.IsOpen) || (settings != null && settings.IsOpen) || (aboutPanel != null && aboutPanel.activeSelf);
 
