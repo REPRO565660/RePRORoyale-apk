@@ -13,7 +13,7 @@ Shader "Repro/Ground"
     {
         Tags { "RenderType"="Opaque" }
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows noforwardadd nolightmap nodynlightmap nodirlightmap
+        #pragma surface surf Standard fullforwardshadows noforwardadd nolightmap nodynlightmap nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma target 3.0
         sampler2D _Grass, _GrassN, _Dirt, _DirtN, _Rock;
         struct Input { float3 worldPos; fixed4 color : COLOR; };

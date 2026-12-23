@@ -16,7 +16,7 @@ Shader "Repro/Foliage"
         Cull Off
         AlphaToMask On
         CGPROGRAM
-        #pragma surface surf Leaf vertex:vert addshadow noforwardadd nolightmap nodynlightmap nodirlightmap
+        #pragma surface surf Leaf vertex:vert addshadow noforwardadd nolightmap nodynlightmap nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma target 3.0
         sampler2D _MainTex;
         fixed4 _Color;
