@@ -28,3 +28,10 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Видео: кэш и результаты рендера
+.video-cache/
+draft.mp4
+final.mp4
+check.png
+__pycache__/
