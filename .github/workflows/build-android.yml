@@ -64,7 +64,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/game-ci/game-ci"
 
       - name: Собрать APK в Unity
-        if: inputs.apk != false
+        if: github.event_name != 'workflow_dispatch' || inputs.apk
         timeout-minutes: 60
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -73,7 +73,7 @@ jobs:
           "$RUNNER_TEMP/game-ci/game-ci" build . --targetPlatform Android --buildMethod ReproBuild.BuildApk --allowDirtyBuild true --skipActivation true
 
       - name: Проверить APK
-        if: always() && inputs.apk != false
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.apk)
         run: |
           find build -name "*.apk" -exec ls -lh {} \; 2>/dev/null || echo "APK не найден"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f 2>/dev/null | sort | tail -n 1)
@@ -86,7 +86,7 @@ jobs:
           fi
 
       - name: Загрузить APK
-        if: inputs.apk != false
+        if: github.event_name != 'workflow_dispatch' || inputs.apk
         uses: actions/upload-artifact@v4
         with:
           name: RePRORoyale-apk
