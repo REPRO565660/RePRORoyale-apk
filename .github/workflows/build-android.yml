@@ -3,7 +3,19 @@ name: Сборка APK
 on:
   push:
     branches: [main]
+    # Документация, агенты и инструменты для видео не меняют игру, APK для них не собираем.
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
+
+# Из нескольких ожидающих сборок остаётся только последняя. Идущую не прерываем,
+# чтобы не оборвать активацию Unity.
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   android:
