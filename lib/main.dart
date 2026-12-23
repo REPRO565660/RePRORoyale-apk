@@ -7,7 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:media_kit/media_kit.dart';
+
 import 'api.dart';
+import 'local.dart';
 
 const String kAppName = 'Smart Shop CCTV';
 const String kVersion = '0.1';
@@ -15,7 +18,9 @@ const String kAuthor = 'REPRO5656';
 const Color kTeal = Color(0xFF2EC4B6);
 const Color kNavy = Color(0xFF0E1A2B);
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
   runApp(const CctvApp());
 }
 
@@ -270,6 +275,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Подключиться'),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LocalHome())),
+                    icon: const Icon(Icons.phone_android),
+                    label: const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Без компьютера: камеры напрямую')),
                   ),
                   TextButton(onPressed: _forget, child: const Text('Забыть сервер (сбросить отпечатки)')),
                 ],

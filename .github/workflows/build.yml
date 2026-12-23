@@ -43,7 +43,7 @@ jobs:
       - name: Собрать APK
         shell: bash
         working-directory: build_app
-        run: flutter build apk --release 2>&1 | tee ../build.log
+        run: flutter build apk --release --target-platform android-arm64 2>&1 | tee ../build.log
       - name: Проверить APK
         shell: bash
         run: |
