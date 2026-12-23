@@ -10,6 +10,11 @@ on:
       - 'ProjectSettings/**'
       - '.github/workflows/build-android.yml'
   workflow_dispatch:
+    inputs:
+      apk:
+        description: 'Собирать APK (false — только проверочный матч, это быстрее)'
+        type: boolean
+        default: true
 
 # Из нескольких ожидающих сборок остаётся только последняя. Идущую не прерываем,
 # чтобы не оборвать активацию Unity.
@@ -59,6 +64,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/game-ci/game-ci"
 
       - name: Собрать APK в Unity
+        if: inputs.apk != false
         timeout-minutes: 60
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -67,7 +73,7 @@ jobs:
           "$RUNNER_TEMP/game-ci/game-ci" build . --targetPlatform Android --buildMethod ReproBuild.BuildApk --allowDirtyBuild true --skipActivation true
 
       - name: Проверить APK
-        if: always()
+        if: always() && inputs.apk != false
         run: |
           find build -name "*.apk" -exec ls -lh {} \; 2>/dev/null || echo "APK не найден"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f 2>/dev/null | sort | tail -n 1)
@@ -80,6 +86,7 @@ jobs:
           fi
 
       - name: Загрузить APK
+        if: inputs.apk != false
         uses: actions/upload-artifact@v4
         with:
           name: RePRORoyale-apk
@@ -106,7 +113,9 @@ jobs:
           BIN=$(find build -name "RePRO.x86_64" | head -n 1)
           chmod +x "$BIN"
           timeout 600 xvfb-run -a -s "-screen 0 1120x504x24 +extension GLX" "$BIN" -probe "$PWD/build/shots" -screen-width 1120 -screen-height 504 -screen-fullscreen 0 -force-glcore -logFile "$PWD/build/probe.log" || true
-          grep -nE "Exception|Error|PROBE|NullReference|  at " build/probe.log | head -n 80 || true
+          echo "== журнал игры: начало"; head -n 60 build/probe.log || true
+          echo "== журнал игры: конец"; tail -n 40 build/probe.log || true
+          echo "== ошибки и отметки"; grep -nE "Exception|Error|PROBE|NullReference|  at " build/probe.log | head -n 80 || true
           for f in build/shots/*.jpg; do
             name=$(basename "$f" .jpg)
             base64 -w 6000 "$f" > "$RUNNER_TEMP/b64"

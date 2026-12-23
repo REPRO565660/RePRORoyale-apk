@@ -82,6 +82,7 @@ public static class ReproBuild
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64);
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.Mono2x);
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.runInBackground = true;      // на сборочной машине окно никогда не получает фокус
             PlayerSettings.defaultScreenWidth = 1120;
             PlayerSettings.defaultScreenHeight = 504;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
