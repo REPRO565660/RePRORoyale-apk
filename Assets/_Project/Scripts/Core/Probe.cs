@@ -10,6 +10,8 @@ using UnityEngine.SceneManagement;
 public class Probe : MonoBehaviour
 {
     private string folder;
+    private Camera eye;
+    private int mask;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -44,6 +46,11 @@ public class Probe : MonoBehaviour
         while (MatchManager.Instance.Intro) yield return null;
         Application.targetFrameRate = -1;
         Time.captureFramerate = 15;
+        // Видеокарты на сборочной машине нет: подробная картинка рисуется только в снятых кадрах
+        eye = Camera.main;
+        mask = eye.cullingMask;
+        foreach (GraphicsTuning g in FindObjectsOfType<GraphicsTuning>()) g.enabled = false;
+        eye.cullingMask = 0;
 
         MatchManager m = MatchManager.Instance;
         ThirdPersonController p = m.Player;
@@ -172,10 +179,17 @@ public class Probe : MonoBehaviour
 
     private IEnumerator Shot(string name)
     {
+        if (eye != null)
+        {
+            eye.cullingMask = mask;
+            yield return null;
+        }
         yield return new WaitForEndOfFrame();
         Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), ImageConversion.EncodeToJPG(tex, 80));
         Destroy(tex);
+        if (eye != null) eye.cullingMask = 0;
+        Debug.Log("PROBE кадр " + name + " на " + Time.realtimeSinceStartup.ToString("0") + " с");
     }
 }
 #endif
