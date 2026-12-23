@@ -36,6 +36,7 @@ public static class ReproBuild
             EnsureTmpEssentials();
             ConfigurePlayer();
             ConfigureGraphics();
+            ConfigureIcons();
             CreateScenes();
             if (PreviewShots.Requested) PreviewShots.Run();
 
@@ -147,6 +148,31 @@ public static class ReproBuild
         EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
     }
 
+    /// Иконка приложения: обычная, круглая и адаптивная (фон и передний слой) для Android 8 и новее
+    private static void ConfigureIcons()
+    {
+        Texture2D square = Icon("icon"), round = Icon("icon_round"), back = Icon("icon_back"), front = Icon("icon_front");
+        foreach (PlatformIconKind kind in PlayerSettings.GetSupportedIconKindsForPlatform(BuildTargetGroup.Android))
+        {
+            PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(BuildTargetGroup.Android, kind);
+            foreach (PlatformIcon icon in icons)
+            {
+                if (icon.maxLayerCount > 1) icon.SetTextures(back, front);
+                else icon.SetTexture(kind.ToString().Contains("Round") ? round : square);
+            }
+            PlayerSettings.SetPlatformIcons(BuildTargetGroup.Android, kind, icons);
+            Debug.Log("Иконка " + kind + ": размеров " + icons.Length);
+        }
+        PlayerSettings.SplashScreen.backgroundColor = new Color(0.02f, 0.025f, 0.05f);
+    }
+
+    private static Texture2D Icon(string name)
+    {
+        var t = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Icon/" + name + ".png");
+        if (t == null) throw new FileNotFoundException("Нет иконки " + name);
+        return t;
+    }
+
     /// Линейный цвет для реалистичного света; варианты шейдеров для пачек одинаковых моделей не вырезаются
     private static void ConfigureGraphics()
     {
@@ -211,28 +237,27 @@ public static class ReproBuild
         Transform root = canvas.transform;
         MainMenu menu = canvas.gameObject.AddComponent<MainMenu>();
 
-        new GameObject("Сцена меню").AddComponent<MenuStage>();
-        WorldArt.ApplyLighting();
+        // Рисует только интерфейс: камера нужна лишь для чёрного фона
+        Camera.main.clearFlags = CameraClearFlags.SolidColor;
+        Camera.main.backgroundColor = Color.black;
+        Camera.main.cullingMask = 0;
 
-        // Затемнение слева, чтобы надписи читались на любом фоне
-        RectTransform shade = MakeRect(root, "Тень", new Vector2(0f, 0.5f), new Vector2(330f, 0f), new Vector2(660f, 1400f));
-        shade.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.04f, 0.55f);
+        MenuScreen screen = canvas.gameObject.AddComponent<MenuScreen>();
+        RectTransform artRect = MakeRect(root, "Картинка", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2100f, 1181f));
+        RawImage art = artRect.gameObject.AddComponent<RawImage>();
+        art.texture = Resources.Load<Texture2D>("Art/Menu/menu_bg");
+        art.raycastTarget = false;
 
-        TMP_Text title = AddText(MakeRect(root, "Заголовок", new Vector2(0f, 0.5f), new Vector2(350f, 330f), new Vector2(560f, 200f)),
-            "RePRO\nROYALE", 92f, TextAlignmentOptions.Left);
-        title.fontStyle = FontStyles.Bold;
-        title.characterSpacing = 6f;
-        title.lineSpacing = -22f;
-
-        Button play = MakeButton(root, "Играть", new Vector2(0f, 0.5f), new Vector2(320f, 120f), new Vector2(500f, 96f), 44f);
-        play.GetComponent<Image>().color = AccentColor;
-        Button lan = MakeButton(root, "Игра по Wi-Fi", new Vector2(0f, 0.5f), new Vector2(320f, 10f), new Vector2(500f, 84f), 36f);
-        Button about = MakeButton(root, "О игре", new Vector2(0f, 0.5f), new Vector2(320f, -88f), new Vector2(500f, 84f), 36f);
-        Button quit = MakeButton(root, "Выход", new Vector2(0f, 0.5f), new Vector2(320f, -186f), new Vector2(500f, 84f), 36f);
-
-        AddText(MakeRect(root, "Подпись чувствительности", new Vector2(0f, 0.5f), new Vector2(320f, -290f), new Vector2(500f, 50f)),
-            "Чувствительность обзора", 28f, TextAlignmentOptions.Left);
-        Slider sensitivity = MakeSlider(root, new Vector2(320f, -345f));
+        // Колонка слева: логотип, кнопки, чувствительность. MenuScreen выдвигает их по очереди
+        RectTransform column = MakeRect(root, "Колонка", new Vector2(0f, 0.5f), new Vector2(370f, 0f), new Vector2(500f, 1000f));
+        Picture(column, "logo", 330f, new Vector2(580f, 235f), -20f);
+        Button play = MenuButton(column, "play", 135f);
+        Button lan = MenuButton(column, "lan", 30f);
+        Button about = MenuButton(column, "about", -66f);
+        Button quit = MenuButton(column, "quit", -162f);
+        Picture(column, "sens", -262f, new Vector2(500f, 38f), 0f);
+        Slider sensitivity = MakeSlider(column, new Vector2(0f, -316f));
+        sensitivity.gameObject.AddComponent<CanvasGroup>();
 
         RectTransform aboutPanel = MakePanel(root, "О игре: панель", PanelColor);
         TMP_Text aboutText = AddText(MakeRect(aboutPanel, "О игре: текст", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(1100f, 420f)),
@@ -240,6 +265,14 @@ public static class ReproBuild
         Button close = MakeButton(aboutPanel, "Закрыть", new Vector2(0.5f, 0.5f), new Vector2(0f, -260f), new Vector2(400f, 100f), 44f);
         aboutPanel.gameObject.SetActive(false);
 
+        RectTransform blackPanel = MakePanel(root, "Затемнение", Color.black);
+        CanvasGroup black = blackPanel.gameObject.AddComponent<CanvasGroup>();
+        black.blocksRaycasts = false;
+
+        Wire(screen, "art", art);
+        Wire(screen, "column", column);
+        Wire(screen, "black", black);
+        Wire(menu, "screen", screen);
         Wire(menu, "sensitivity", sensitivity);
         Wire(menu, "aboutPanel", aboutPanel.gameObject);
         Wire(menu, "aboutText", aboutText);
@@ -437,26 +470,57 @@ public static class ReproBuild
         return button;
     }
 
+    /// Картинка главного экрана из Resources/Art/Menu. shift — сдвиг содержимого внутри строки колонки
+    private static Image Picture(Transform column, string name, float y, Vector2 size, float shift)
+    {
+        RectTransform row = MakeRect(column, name, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(500f, size.y));
+        row.gameObject.AddComponent<CanvasGroup>();
+        RectTransform rt = MakeRect(row, "Картинка", new Vector2(0f, 0.5f), new Vector2(size.x * 0.5f + shift, 0f), size);
+        Image image = rt.gameObject.AddComponent<Image>();
+        image.sprite = Resources.Load<Sprite>("Art/Menu/" + name);
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private static Button MenuButton(Transform column, string name, float y)
+    {
+        Image image = Picture(column, name, y, new Vector2(500f, 90f), 0f);
+        image.raycastTarget = true;
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        ColorBlock c = button.colors;
+        c.pressedColor = new Color(0.62f, 0.72f, 0.85f, 1f);
+        c.fadeDuration = 0.06f;
+        button.colors = c;
+        return button;
+    }
+
     private static Slider MakeSlider(Transform parent, Vector2 pos)
     {
-        RectTransform root = MakeRect(parent, "Чувствительность", new Vector2(0f, 0.5f), pos, new Vector2(500f, 30f));
-        root.gameObject.AddComponent<Image>().color = new Color(0.25f, 0.25f, 0.30f, 1f);
+        RectTransform root = MakeRect(parent, "Чувствительность", new Vector2(0.5f, 0.5f), pos, new Vector2(500f, 44f));
+        // Широкая невидимая область ловит палец, видна только тонкая линия
+        root.gameObject.AddComponent<Image>().color = Color.clear;
         Slider slider = root.gameObject.AddComponent<Slider>();
 
+        RectTransform track = MakeFill(root, "Линия");
+        track.offsetMin = new Vector2(4f, 18f);
+        track.offsetMax = new Vector2(-4f, -18f);
+        track.gameObject.AddComponent<Image>().color = new Color(0.55f, 0.72f, 0.85f, 0.30f);
+
         RectTransform area = MakeFill(root, "Область");
-        area.offsetMin = new Vector2(10f, 0f);
-        area.offsetMax = new Vector2(-10f, 0f);
+        area.offsetMin = new Vector2(4f, 18f);
+        area.offsetMax = new Vector2(-4f, -18f);
 
         RectTransform fill = MakeFill(area, "Заполнение");
         fill.anchorMax = new Vector2(0f, 1f);
-        fill.gameObject.AddComponent<Image>().color = AccentColor;
+        fill.gameObject.AddComponent<Image>().color = new Color(1f, 0.22f, 0.66f, 1f);
 
         RectTransform handleArea = MakeFill(root, "Ползунок");
         handleArea.offsetMin = new Vector2(10f, 0f);
         handleArea.offsetMax = new Vector2(-10f, 0f);
-        RectTransform handle = MakeRect(handleArea, "Ручка", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(28f, 52f));
+        RectTransform handle = MakeRect(handleArea, "Ручка", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 0f));
         Image handleImage = handle.gameObject.AddComponent<Image>();
-        handleImage.color = Color.white;
+        handleImage.sprite = Resources.Load<Sprite>("Art/Menu/knob");
 
         slider.fillRect = fill;
         slider.handleRect = handle;

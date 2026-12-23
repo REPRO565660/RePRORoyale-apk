@@ -53,6 +53,15 @@ public class LanLobby : MonoBehaviour
         canvasGo.GetComponent<Image>().color = BackgroundColor;
         RectTransform root = canvasGo.GetComponent<RectTransform>();
 
+        // Та же картинка, что на главном экране, но приглушённая: надписи остаются читаемыми
+        var artGo = new GameObject("Картинка", typeof(RectTransform), typeof(RawImage));
+        artGo.transform.SetParent(root, false);
+        RawImage art = artGo.GetComponent<RawImage>();
+        art.texture = Resources.Load<Texture2D>("Art/Menu/menu_bg");
+        art.color = new Color(0.30f, 0.32f, 0.38f, 1f);
+        art.raycastTarget = false;
+        art.rectTransform.sizeDelta = new Vector2(2560f, 1440f);
+
         BuildStartView(root);
         BuildHostView(root);
         BuildJoinView(root);

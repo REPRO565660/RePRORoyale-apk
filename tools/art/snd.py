@@ -35,6 +35,11 @@ b=np.zeros(sec(.5)); put(b,lp(nz(.28),220)*dec(.28,16,.004),0,3); put(b,bp(nz(.3
 u=T(.20); save('pickup',bp(nz(.20),900,5000)*np.hanning(sec(.20))*.5+np.pad(click(1500,70,.8),(sec(.07),sec(.20)-sec(.07)-sec(.05))),.55)
 def loop(x,f=.8): n=sec(f); a=x[:n]*np.sqrt(np.linspace(0,1,n))+x[-n:]*np.sqrt(np.linspace(1,0,n)); return np.r_[a,x[n:-n]]
 L=9.; t=T(L); w=lp(nz(L),420)*(.6+.4*np.interp(t,np.linspace(0,L,14),R.random(14)))*1.; g=bp(nz(L),900,3600)*np.interp(t,np.linspace(0,L,18),R.random(18)**2)*.16; x=loop(w+g); save('wind',x,.5)
+# дождь по крышам и гром для главного экрана
+L=9.; t=T(L); x=bp(nz(L),900,9000)*.34+lp(nz(L),300)*.5+bp(nz(L),300,1400)*.22*(.75+.25*np.interp(t,np.linspace(0,L,10),R.random(10)))
+for k in range(520): d=R.uniform(.004,.012); put(x,bp(nz(.02),1800,9500)*dec(.02,1/d*.9),R.uniform(0,L-.05),R.uniform(.2,1.1))
+save('rain',loop(x),.55)
+L=5.; t=T(L); e=np.clip(t/.05,0,1)*np.exp(-t*.85)*(.45+.55*np.interp(t,np.linspace(0,L,26),R.random(26)**1.4)); save('thunder',np.tanh((lp(nz(L),130)*4+bp(nz(L),110,700)*.7*np.exp(-t*2.2))*e*1.5),.85)
 # кинематографичная музыка: низкий гул, удары, нарастание
 def tone(f,L,k=1): t=T(L); return sum(np.sin(2*np.pi*f*h*t+R.random()*6)/h**1.5 for h in range(1,9))*k
 def boom(L=2.4,f=46): u=T(L); return np.tanh((np.sin(2*np.pi*(f*u+ f*1.8*(1-np.exp(-u*14))/14))*np.exp(-u*2.2)+lp(nz(L),180)*np.exp(-u*5)*1.5)*1.6)

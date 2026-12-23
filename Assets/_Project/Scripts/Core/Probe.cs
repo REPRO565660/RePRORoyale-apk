@@ -27,6 +27,9 @@ public class Probe : MonoBehaviour
         Directory.CreateDirectory(folder);
         yield return new WaitForSecondsRealtime(4f);
         yield return Shot("a-menu");
+        SceneManager.LoadScene("LanLobby");
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Shot("a2-lobby");
         SceneManager.LoadScene("Island_Map01");
         yield return null;
         yield return null;

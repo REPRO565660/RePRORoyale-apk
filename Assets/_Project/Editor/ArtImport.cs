@@ -7,8 +7,32 @@ public class ArtImport : AssetPostprocessor
     private void OnPreprocessTexture()
     {
         string p = assetPath.Replace('\\', '/');
-        if (!p.Contains("/Resources/Art/")) return;
         var t = (TextureImporter)assetImporter;
+        if (p.Contains("/_Project/Icon/") || p.Contains("/Resources/Art/Menu/"))
+        {
+            // Иконка и главный экран: без сжатия и уменьшенных копий, чтобы не терять чёткость
+            string name = System.IO.Path.GetFileNameWithoutExtension(p);
+            bool sprite = p.Contains("/Menu/") && !name.StartsWith("menu_");
+            t.textureType = sprite ? TextureImporterType.Sprite : TextureImporterType.Default;
+            if (sprite) t.spriteImportMode = SpriteImportMode.Single;
+            t.sRGBTexture = name != "menu_mask";
+            t.alphaIsTransparency = sprite || name == "icon_round" || name == "icon_front";
+            t.mipmapEnabled = false;
+            t.npotScale = TextureImporterNPOTScale.None;
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.maxTextureSize = 2048;
+            t.textureCompression = TextureImporterCompression.Uncompressed;
+            if (name == "menu_bg")
+                t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = "Android",
+                    overridden = true,
+                    maxTextureSize = 2048,
+                    format = TextureImporterFormat.ASTC_4x4,
+                });
+            return;
+        }
+        if (!p.Contains("/Resources/Art/")) return;
         t.mipmapEnabled = true;
 
         if (p.Contains("/Ui/"))
@@ -57,7 +81,7 @@ public class ArtImport : AssetPostprocessor
         var a = (AudioImporter)assetImporter;
         a.forceToMono = true;
         string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-        bool music = file == "intro" || file == "win" || file == "lose" || file == "wind";
+        bool music = file == "intro" || file == "win" || file == "lose" || file == "wind" || file == "rain";
         a.defaultSampleSettings = new AudioImporterSampleSettings
         {
             loadType = music ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad,

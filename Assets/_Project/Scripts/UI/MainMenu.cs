@@ -11,6 +11,7 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private Slider sensitivity;
     [SerializeField] private GameObject aboutPanel;
     [SerializeField] private TMP_Text aboutText;
+    [SerializeField] private MenuScreen screen;
 
     private void Start()
     {
@@ -29,11 +30,17 @@ public class MainMenu : MonoBehaviour
     public void Play()
     {
         GameSettings.Save();
-        SceneManager.LoadScene(MatchScene);
+        Go(() => SceneManager.LoadScene(MatchScene));
     }
 
     /// Кнопка «Игра по Wi-Fi» (OnClick)
-    public void OpenLan() => NetRoot.OpenLobby();
+    public void OpenLan() => Go(NetRoot.OpenLobby);
+
+    private void Go(System.Action then)
+    {
+        if (screen != null) screen.Leave(then);
+        else then();
+    }
 
     public void OpenAbout() { if (aboutPanel != null) aboutPanel.SetActive(true); }
 

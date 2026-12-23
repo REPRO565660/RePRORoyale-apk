@@ -15,6 +15,7 @@ npm pack ara3d-data@1.4.0 && mkdir -p data && tar xzf ara3d-data-1.4.0.tgz -C da
 .venv/bin/python snd.py            # звуки → out/
 .venv/bin/python export.py         # упаковка в Resources/Art
 .venv/bin/python icons.py          # иконки кнопок
+.venv/bin/python menu.py ШРИФТЫ    # иконка приложения и главный экран из src/cover.jpg (ещё нужен opencv-python-headless)
 ```
 
 | Файл | Что внутри |
@@ -26,5 +27,7 @@ npm pack ara3d-data@1.4.0 && mkdir -p data && tar xzf ara3d-data-1.4.0.tgz -C da
 | `export.py` | формат `.bytes`, который читает `Scripts/Art/ArtLib.cs` |
 
 ## Лицензии
+
+Шрифты логотипа и кнопок меню — Russo One и Oswald (SIL OFL 1.1), в игру вошли только готовые картинки.
 
 Форма тела, лицо и базовая одежда — данные MakeHuman из пакета `ara3d-data` (CC0, можно использовать в коммерческих играх). Остальное сделано этими скриптами. Оружие вымышленное, без марок.

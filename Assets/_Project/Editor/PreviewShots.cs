@@ -103,14 +103,29 @@ public static class PreviewShots
         Shot(cam, grass, "8-port", port + new Vector3(24f, 2.4f, -30f), port + Vector3.up * 1.5f, 58f);
     }
 
+    /// Главный экран из готовой сцены: холст переводится в режим камеры, чтобы попасть в снимок
     private static void Menu()
     {
-        Camera cam = Begin();
-        var stage = new GameObject("Сцена меню");
-        MenuStage.Build(stage.transform);
-        RenderSettings.skybox = WorldArt.SkyMaterial();
-        MenuStage.Place(cam, 0f);
-        Shot(cam, stage.GetComponent<GrassField>(), "9-menu", cam.transform.position, cam.transform.position + cam.transform.forward, 43f);
+        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity", OpenSceneMode.Single);
+        Camera cam = Camera.main;
+        Canvas canvas = Object.FindObjectOfType<Canvas>();
+        cam.cullingMask = ~0;
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = cam;
+        canvas.planeDistance = 1f;
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+        cam.targetTexture = rt;
+        var scaler = canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
+        scaler.enabled = false;
+        scaler.enabled = true;       // пересчитать масштаб под размер снимка
+        Canvas.ForceUpdateCanvases();
+        canvas.GetComponent<MenuScreen>().Preview(6f);
+        Canvas.ForceUpdateCanvases();
+        cam.Render();
+        cam.Render();
+        cam.targetTexture = null;
+        Print(rt, "9-menu");
+        Object.DestroyImmediate(rt);
     }
 
     /// Оружие с нужным предметом, как у игрока
@@ -160,7 +175,15 @@ public static class PreviewShots
         Graphics.Blit(hdr, resolved);
         Graphics.Blit(resolved, ldr, new Material(Resources.Load<Shader>("Shaders/ReproGrade")));
 
-        RenderTexture.active = ldr;
+        Print(ldr, name);
+        Object.DestroyImmediate(hdr);
+        Object.DestroyImmediate(ldr);
+        Object.DestroyImmediate(resolved);
+    }
+
+    private static void Print(RenderTexture rt, string name)
+    {
+        RenderTexture.active = rt;
         var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         tex.Apply();
@@ -171,8 +194,5 @@ public static class PreviewShots
         for (int i = 0; i < n; i++)
             System.Console.WriteLine("@@SHOT " + name + " " + i + " " + n + " " + b64.Substring(i * part, Mathf.Min(part, b64.Length - i * part)));
         Object.DestroyImmediate(tex);
-        Object.DestroyImmediate(hdr);
-        Object.DestroyImmediate(ldr);
-        Object.DestroyImmediate(resolved);
     }
 }
