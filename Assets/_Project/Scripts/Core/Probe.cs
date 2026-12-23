@@ -27,6 +27,10 @@ public class Probe : MonoBehaviour
         Directory.CreateDirectory(folder);
         yield return new WaitForSecondsRealtime(4f);
         yield return Shot("a-menu");
+        PadInput.ReadAxis(1);        // нет осей в настройках ввода — будет ошибка в журнале
+        FindObjectOfType<MainMenu>().OpenControls();
+        yield return Frames(20);
+        yield return Shot("a1-controls");
         SceneManager.LoadScene("LanLobby");
         yield return new WaitForSecondsRealtime(1f);
         yield return Shot("a2-lobby");
@@ -46,6 +50,43 @@ public class Probe : MonoBehaviour
         TouchInput t = TouchInput.Instance;
         yield return Frames(12);
         yield return Shot("d-start");
+
+        // «Виртуальный» геймпад: стики, прыжок, присед, огонь, прицел
+        var axes = new float[PadInput.Axes + 1];
+        var keys = new bool[PadInput.Buttons];
+        PadInput.AxisSource = i => axes[i];
+        PadInput.ButtonSource = i => keys[i];
+        Vector3 from = p.transform.position;
+        axes[2] = -1f;
+        yield return Frames(20);
+        axes[2] = 0f;
+        float walked = Vector3.Distance(from, p.transform.position), yaw = p.transform.eulerAngles.y;
+        axes[3] = 1f;
+        yield return Frames(6);
+        axes[3] = 0f;
+        float turned = Mathf.DeltaAngle(yaw, p.transform.eulerAngles.y);
+        keys[1] = true;
+        yield return Frames(2);
+        keys[1] = false;
+        bool crouched = p.IsCrouching;
+        yield return Frames(2);
+        keys[1] = true;
+        yield return Frames(2);
+        keys[1] = false;
+        keys[6] = true;
+        yield return Frames(3);
+        bool aimed = p.IsAiming;
+        keys[6] = false;
+        yield return Frames(2);
+        int before = p.GetComponent<Weapon>().ShotCount;
+        keys[7] = true;
+        yield return Frames(6);
+        keys[7] = false;
+        yield return Shot("d2-pad");
+        Debug.Log("PROBE геймпад: прошёл " + walked.ToString("0.0") + " м, повернул на " + turned.ToString("0") + "°, присел " + crouched
+            + ", прицел " + aimed + " и снят " + !p.IsAiming + ", выстрелов " + (p.GetComponent<Weapon>().ShotCount - before) + ", экранные кнопки скрыты " + PadInput.Active);
+        PadInput.AxisSource = null;
+        PadInput.ButtonSource = null;
 
         // Свой автомат и бой: трое ботов рядом
         Inventory inv = p.GetComponent<Inventory>();

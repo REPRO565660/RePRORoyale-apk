@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// Главный экран: боец в маске под дождём. Картинка объёмная — сдвигается от наклона телефона,
@@ -70,7 +71,38 @@ public class MenuScreen : MonoBehaviour
         }
         flash = Mathf.Max(0f, flash - dt * 3.2f);
         Apply(time);
+        UpdateFocus(dt);
     }
+
+    /// Геймпад в меню: крестовина или стик выбирают кнопку, она выдвигается вперёд, «Крестик» нажимает
+    private void UpdateFocus(float dt)
+    {
+        PadInput.Poll();
+        if (buttons == null)
+        {
+            buttons = column.GetComponentsInChildren<Button>(true);
+            menu = GetComponent<MainMenu>();
+            group = column.gameObject.AddComponent<CanvasGroup>();
+        }
+        EventSystem e = EventSystem.current;
+        if (e == null || buttons.Length == 0) return;
+        bool window = menu != null && menu.HasWindow;
+        group.interactable = !window;        // из открытого окна крестовина не уходит на кнопки под ним
+        if (PadInput.Active && !window && !leaving)
+        {
+            GameObject s = e.currentSelectedGameObject;
+            if (s == null || !s.activeInHierarchy) PadInput.Focus(buttons[0].gameObject);
+        }
+        foreach (Button b in buttons)
+        {
+            bool on = PadInput.Active && !window && e.currentSelectedGameObject == b.gameObject;
+            b.transform.localScale = Vector3.Lerp(b.transform.localScale, Vector3.one * (on ? 1.08f : 1f), 1f - Mathf.Exp(-16f * dt));
+        }
+    }
+
+    private Button[] buttons;
+    private MainMenu menu;
+    private CanvasGroup group;
 
     private IEnumerator Lightning()
     {

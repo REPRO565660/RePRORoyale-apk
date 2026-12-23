@@ -128,7 +128,24 @@ public class CombatHud : MonoBehaviour
     }
 
     /// Все кнопки скрываются на время заставки
-    public void SetControls(CanvasGroup g) => controls = g;
+    public void SetControls(CanvasGroup g)
+    {
+        controls = g;
+        touchButtons = g != null ? g.GetComponentsInChildren<Button>(true) : new Button[0];
+    }
+
+    private Button[] touchButtons = new Button[0];
+    private bool padMode;
+
+    /// С геймпадом экранные кнопки и джойстик не нужны: картинка остаётся чистой. Касание экрана возвращает их
+    private void UpdatePadMode()
+    {
+        if (padMode == PadInput.Active) return;
+        padMode = PadInput.Active;
+        foreach (Button b in touchButtons) b.gameObject.SetActive(!padMode);
+        stickBase.gameObject.SetActive(!padMode);
+        if (padMode && TouchInput.Instance != null) TouchInput.Instance.OnFireUp();
+    }
 
     private void BuildScope()
     {
@@ -245,6 +262,7 @@ public class CombatHud : MonoBehaviour
         ThirdPersonController p = match.Player;
         UpdateCross(p, dt);
         UpdateBars(p.Health, dt);
+        UpdatePadMode();
         UpdateStick();
         UpdateCompass(p.transform);
 

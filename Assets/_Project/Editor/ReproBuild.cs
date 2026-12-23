@@ -36,6 +36,7 @@ public static class ReproBuild
             EnsureTmpEssentials();
             ConfigurePlayer();
             ConfigureGraphics();
+            ConfigureInput();
             ConfigureIcons();
             CreateScenes();
             if (PreviewShots.Requested) PreviewShots.Run();
@@ -74,6 +75,7 @@ public static class ReproBuild
         {
             EnsureTmpEssentials();
             ConfigureGraphics();
+            ConfigureInput();
             CreateScenes();
             string path = Path.Combine(ProjectRoot(), "build/Probe/RePRO.x86_64");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -146,6 +148,42 @@ public static class ReproBuild
         PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.Android, ManagedStrippingLevel.Minimal);
         EditorUserBuildSettings.buildAppBundle = false;
         EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+    }
+
+    /// Оси геймпада «Pad1…Pad16» и крестовина для меню. Обычный Unity-проект знает только две оси левого стика
+    private static void ConfigureInput()
+    {
+        Object[] found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/InputManager.asset");
+        Object manager = found.Length > 0 ? found[0] : Unsupported.GetSerializedAssetInterfaceSingleton("InputManager");
+        if (manager == null) throw new System.InvalidOperationException("Не найдены настройки ввода Unity");
+        var so = new SerializedObject(manager);
+        SerializedProperty axes = so.FindProperty("m_Axes");
+        for (int i = 0; i < axes.arraySize; i++)
+            if (axes.GetArrayElementAtIndex(i).FindPropertyRelative("m_Name").stringValue == "Pad1") return;
+
+        for (int i = 1; i <= PadInput.Axes; i++) AddAxis(axes, "Pad" + i, i - 1, 0f, false);
+        AddAxis(axes, "Horizontal", 4, 0.3f, false);     // крестовина: выбор кнопок в меню
+        AddAxis(axes, "Vertical", 5, 0.3f, true);
+        so.ApplyModifiedPropertiesWithoutUndo();
+        AssetDatabase.SaveAssets();
+        Debug.Log("Оси ввода: " + axes.arraySize);
+    }
+
+    private static void AddAxis(SerializedProperty axes, string name, int axis, float dead, bool invert)
+    {
+        axes.arraySize++;
+        SerializedProperty a = axes.GetArrayElementAtIndex(axes.arraySize - 1);
+        a.FindPropertyRelative("m_Name").stringValue = name;
+        foreach (string field in new[] { "descriptiveName", "descriptiveNegativeName", "negativeButton", "positiveButton", "altNegativeButton", "altPositiveButton" })
+            a.FindPropertyRelative(field).stringValue = "";
+        a.FindPropertyRelative("gravity").floatValue = 0f;
+        a.FindPropertyRelative("dead").floatValue = dead;
+        a.FindPropertyRelative("sensitivity").floatValue = 1f;
+        a.FindPropertyRelative("snap").boolValue = false;
+        a.FindPropertyRelative("invert").boolValue = invert;
+        a.FindPropertyRelative("type").intValue = 2;      // ось джойстика
+        a.FindPropertyRelative("axis").intValue = axis;
+        a.FindPropertyRelative("joyNum").intValue = 0;    // любой геймпад
     }
 
     /// Иконка приложения: обычная, круглая и адаптивная (фон и передний слой) для Android 8 и новее
@@ -250,13 +288,14 @@ public static class ReproBuild
 
         // Колонка слева: логотип, кнопки, чувствительность. MenuScreen выдвигает их по очереди
         RectTransform column = MakeRect(root, "Колонка", new Vector2(0f, 0.5f), new Vector2(370f, 0f), new Vector2(500f, 1000f));
-        Picture(column, "logo", 330f, new Vector2(580f, 235f), -20f);
-        Button play = MenuButton(column, "play", 135f);
-        Button lan = MenuButton(column, "lan", 30f);
-        Button about = MenuButton(column, "about", -66f);
-        Button quit = MenuButton(column, "quit", -162f);
-        Picture(column, "sens", -262f, new Vector2(500f, 38f), 0f);
-        Slider sensitivity = MakeSlider(column, new Vector2(0f, -316f));
+        Picture(column, "logo", 335f, new Vector2(580f, 235f), -20f);
+        Button play = MenuButton(column, "play", 150f);
+        Button lan = MenuButton(column, "lan", 50f);
+        Button pad = MenuButton(column, "controls", -43f);
+        Button about = MenuButton(column, "about", -136f);
+        Button quit = MenuButton(column, "quit", -229f);
+        Picture(column, "sens", -314f, new Vector2(500f, 38f), 0f);
+        Slider sensitivity = MakeSlider(column, new Vector2(0f, -362f));
         sensitivity.gameObject.AddComponent<CanvasGroup>();
 
         RectTransform aboutPanel = MakePanel(root, "О игре: панель", PanelColor);
@@ -279,6 +318,7 @@ public static class ReproBuild
 
         AddClick(play, menu.Play);
         AddClick(lan, menu.OpenLan);
+        AddClick(pad, menu.OpenControls);
         AddClick(about, menu.OpenAbout);
         AddClick(close, menu.CloseAbout);
         AddClick(quit, menu.Quit);

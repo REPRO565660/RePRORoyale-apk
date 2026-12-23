@@ -56,7 +56,7 @@ public class Cinematics : MonoBehaviour
         damage = Mathf.MoveTowards(damage, 0f, Time.unscaledDeltaTime * 0.9f);
         foreach (Touch t in Input.touches)
             if (t.phase == TouchPhase.Began) skip = true;
-        if (Input.GetMouseButtonDown(0)) skip = true;
+        if (Input.GetMouseButtonDown(0) || PadInput.Down(PadAction.Jump)) skip = true;
         if (grade == null) return;
         grade.SetFloat("_Damage", Mathf.Max(damage, low));
         grade.SetFloat("_Grey", grey);

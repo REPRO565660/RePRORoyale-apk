@@ -92,4 +92,4 @@ def label(name,text,size,w,h):
     i=Image.new('RGBA',(w,h),(0,0,0,0)); spaced(ImageDraw.Draw(i),(4,0),text,osw(500,size),(205,226,240,255),2); i.save(MENU+name+'.png')
 def knob():
     n=176; yy,xx=np.mgrid[:n,:n]; r=np.hypot(xx-(n-1)/2,yy-(n-1)/2); a=np.clip(58-r,0,1); g=np.exp(-np.clip(r-56,0,None)/9)*.55*np.clip((n/2-2-r)/12,0,1); A=np.clip(a+(1-a)*g,0,1); C=np.where((r<44)[...,None],np.array([1.,1.,1.]),np.array([1.,.22,.66])); cv2.imwrite(MENU+'knob.png',np.dstack([C[...,::-1],A])*255)
-knob(); logo(); button('play','ИГРАТЬ',1); button('lan','ИГРА ПО WI-FI',0); button('about','ОБ ИГРЕ',0); button('quit','ВЫХОД',0); label('sens','ЧУВСТВИТЕЛЬНОСТЬ ОБЗОРА',46,1000,76)
+knob(); logo(); button('play','ИГРАТЬ',1); button('lan','ИГРА ПО WI-FI',0); button('controls','УПРАВЛЕНИЕ',0); button('about','ОБ ИГРЕ',0); button('quit','ВЫХОД',0); label('sens','ЧУВСТВИТЕЛЬНОСТЬ ОБЗОРА',46,1000,76)

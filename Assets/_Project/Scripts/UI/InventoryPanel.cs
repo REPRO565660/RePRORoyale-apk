@@ -36,12 +36,15 @@ public class InventoryPanel : MonoBehaviour
         panel.SetActive(false);
     }
 
+    public bool IsOpen => open;
+
     /// Кнопка «Рюкзак» и кнопка «Закрыть» внутри панели
     public void TogglePanel()
     {
         open = !open;
         panel.SetActive(open);
         if (open) Refresh();
+        if (PadInput.Active) PadInput.Focus(open && slotImages.Count > 0 ? slotImages[0].gameObject : null);
     }
 
     private void Update()

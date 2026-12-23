@@ -1,7 +1,9 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 /// HUD прототипа: здоровье с бронёй, оружие и патроны, подсказка подбора, живые, фаза зоны и итог матча.
 public class Hud : MonoBehaviour
@@ -17,6 +19,8 @@ public class Hud : MonoBehaviour
     [SerializeField] private TMP_Text resultText;
 
     private const float PickRange = 2.5f;
+    private bool shown;
+    private InventoryPanel bag;
 
     private void Start()
     {
@@ -36,6 +40,18 @@ public class Hud : MonoBehaviour
     {
         ThirdPersonController p = match.Player;
         if (p != null) UpdatePlayer(p);
+
+        // Геймпад: в бою интерфейс не выделен, на экране итога выделена первая кнопка
+        if (bag == null) bag = GetComponent<InventoryPanel>();
+        if (shown && PadInput.Active)
+        {
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
+                PadInput.Focus(resultPanel.GetComponentInChildren<Button>().gameObject);
+        }
+        else if (!shown && (bag == null || !bag.IsOpen))
+        {
+            PadInput.Focus(null);
+        }
         aliveText.text = $"Живых: {match.AliveCount} из {match.TotalPlayers}   Убийств: {match.Kills}";
         zoneText.text = $"Зона: фаза {zone.PhaseNumber}, сужение через {Mathf.CeilToInt(zone.TimeLeft)} с";
     }
@@ -68,7 +84,7 @@ public class Hud : MonoBehaviour
             return;
         }
         bool swap = near.Item.IsWeapon && !inv.HasFreeWeaponSlot;
-        promptText.text = $"[Подобрать] {near.Item.Title}" + (swap ? $"  (заменит {active.Def.Name})" : "");
+        promptText.text = $"[{(PadInput.Active ? PadInput.Name(PadInput.Get(PadAction.Pickup)[0]) : "Подобрать")}] {near.Item.Title}" + (swap ? $"  (заменит {active.Def.Name})" : "");
     }
 
     private void OnEnded(bool won, int place)
@@ -81,6 +97,7 @@ public class Hud : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(3.4f);
         resultPanel.SetActive(true);
+        shown = true;
         string kills = $"\nУбийств: {match.Kills}";
         resultText.text = won
             ? "Победа!\nВы остались последним." + kills

@@ -95,6 +95,15 @@ public class LanLobby : MonoBehaviour
 
     private void Update()
     {
+        // Геймпад: крестовина выбирает кнопки, если экран только что сменился — выделяем первую
+        PadInput.Poll();
+        EventSystem events = EventSystem.current;
+        if (PadInput.Active && events != null && (events.currentSelectedGameObject == null || !events.currentSelectedGameObject.activeInHierarchy))
+        {
+            Button first = views[current].GetComponentInChildren<Button>();
+            if (first != null) PadInput.Focus(first.gameObject);
+        }
+
         NetRoot net = NetRoot.Instance;
         if (net == null) return;
 

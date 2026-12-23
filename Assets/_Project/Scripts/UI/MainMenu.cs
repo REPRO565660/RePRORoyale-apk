@@ -42,7 +42,24 @@ public class MainMenu : MonoBehaviour
         else then();
     }
 
-    public void OpenAbout() { if (aboutPanel != null) aboutPanel.SetActive(true); }
+    /// Кнопка «Управление»: геймпад и назначение кнопок
+    public void OpenControls()
+    {
+        if (controls == null) controls = ControlsPanel.Create(transform);
+        controls.Open(UnityEngine.EventSystems.EventSystem.current != null ? UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject : null);
+    }
+
+    private ControlsPanel controls;
+
+    /// Открыто окно поверх меню: выделение геймпада остаётся в нём
+    public bool HasWindow => (controls != null && controls.IsOpen) || (aboutPanel != null && aboutPanel.activeSelf);
+
+    public void OpenAbout()
+    {
+        if (aboutPanel == null) return;
+        aboutPanel.SetActive(true);
+        if (PadInput.Active) PadInput.Focus(aboutPanel.GetComponentInChildren<Button>().gameObject);
+    }
 
     public void CloseAbout() { if (aboutPanel != null) aboutPanel.SetActive(false); }
 
