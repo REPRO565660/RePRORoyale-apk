@@ -1,0 +1,46 @@
+name: Сборка APK
+
+on:
+  push:
+    branches: [device-scan-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Собрать APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Проверить APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ls -lh "$APK"
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)
+          "$SIGNER" verify --verbose "$APK"
+          cp "$APK" Skan-instruktsiy.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Skan-instruktsiy-apk
+          path: Skan-instruktsiy.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Выложить APK в релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "scan-v${{ github.run_number }}" Skan-instruktsiy.apk \
+            --title "Скан инструкций, сборка ${{ github.run_number }}" \
+            --notes "Готовый APK. Скачайте файл Skan-instruktsiy.apk и установите." \
+            --target "${{ github.sha }}"
