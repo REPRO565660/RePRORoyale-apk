@@ -111,7 +111,7 @@ def gait(kind,p,dirn=(0,1),up='ready'):
     return ps
 def stand(p,crouch=False,up='ready'):
     ps=Pose(); br=math.sin(2*math.pi*p); 
-    if crouch: ps.hip=HEAD[0]+np.array([.0,-.36+br*.003,-.04]); ps.R[0]=euler(12,14); spine(ps,18,BL*.5,0,cp=4,cy=BL*.5,hd=(3,0,0)); leg(ps,'L',np.array([-.12,ANK,.24]),0,-4,.25); leg(ps,'R',np.array([.16,ANK+.075,-.26]),38,26,.35)
+    if crouch: ps.hip=HEAD[0]+np.array([.0,-.43+br*.003,-.06]); ps.R[0]=euler(8,14); spine(ps,18,BL*.5,0,cp=4,cy=BL*.5,hd=(3,0,0)); leg(ps,'L',np.array([-.13,ANK,.30]),0,-4,.12); leg(ps,'R',np.array([.14,ANK+.09,-.40]),52,8,.10)
     else: ps.hip=HEAD[0]+np.array([.008*br,-.045+br*.004,-.0]); ps.R[0]=euler(3,16); spine(ps,5,BL*.5,0,cp=2+br*.6,cy=BL*.5,hd=(1,0,0)); leg(ps,'L',np.array([-.13,ANK,.15]),0,-6,.08); leg(ps,'R',np.array([.15,ANK,-.15]),0,30,.15)
     upper(ps,up,p,ps.R[I['Chest']].copy() if up in('aim','pistol') else euler(0,BL)); return ps
 def air(p,up='ready'):

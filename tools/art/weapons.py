@@ -105,12 +105,12 @@ def medkit():
 def bandage():
     lathe([(.018,0),(.044,.001),(.046,.004),(.046,.066),(.044,.069),(.018,.070)],(0,0,0),'white',24,'y'); lathe([(.020,0),(.020,.071)],(0,0,0),'red',16,'y'); lathe([(.018,0),(.040,.001),(.042,.004),(.042,.056),(.040,.059),(.018,.060)],(.085,0,.03),'white',24,'y'); return {}
 LIST=[('rifle',rifle),('pistol',pistol),('shotgun',shotgun),('sniper',sniper),('ammo',ammo),('medkit',medkit),('bandage',bandage)]
-COL=dict(metal=('#26282b',.42,.75),steel=('#8b8d90',.3,.9),black=('#141517',.6,.1),poly=('#1f2124',.65,.05),grip=('#3b2016',.58,0),mag=('#2c2e30',.45,.6),wood=('#7a3f1c',.56,0),tan=('#8d7a55',.7,0),olive=('#454b30',.6,.1),yellow=('#c9a227',.7,0),red=('#9c1f1f',.75,0),white=('#d9d8d0',.85,0),shell=('#a02a22',.5,0),brass=('#b08d3c',.35,.8),glass=('#0a1a2c',.05,0))
+COL=dict(metal=('#2f3134',.46,.70),steel=('#8b8d90',.3,.9),black=('#141517',.6,.1),poly=('#1f2124',.65,.05),grip=('#3b2016',.58,0),mag=('#2c2e30',.45,.6),wood=('#4a3222',.62,0),tan=('#8d7a55',.7,0),olive=('#454b30',.6,.1),yellow=('#c9a227',.7,0),red=('#9c1f1f',.75,0),white=('#d9d8d0',.85,0),shell=('#a02a22',.5,0),brass=('#b08d3c',.35,.8),glass=('#0a1a2c',.05,0))
 def mat_for(k):
     c,r,mt=COL[k]; m=bl.mat('W_'+k,rough=r); N,L=m.node_tree.nodes,m.node_tree.links; b=N['Principled BSDF']
     tc=N.new('ShaderNodeTexCoord'); g=N.new('ShaderNodeNewGeometry'); base=N.new('ShaderNodeRGB'); base.outputs[0].default_value=mats.lin(c); col=base.outputs[0]
     if k in('wood','grip'):
-        mp=N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(60,5,60); L.new(tc.outputs['Object'],mp.inputs[0]); n=N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=2.2; n.inputs['Detail'].default_value=6; n.inputs['Distortion'].default_value=1.2; L.new(mp.outputs[0],n.inputs['Vector']); lo,hi=.45,1.6
+        mp=N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(60,5,60); L.new(tc.outputs['Object'],mp.inputs[0]); n=N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=2.2; n.inputs['Detail'].default_value=6; n.inputs['Distortion'].default_value=1.2; L.new(mp.outputs[0],n.inputs['Vector']); lo,hi=.62,1.32
     else:
         n=N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=55; n.inputs['Detail'].default_value=8; L.new(tc.outputs['Object'],n.inputs['Vector']); lo,hi=.80,1.22
     r_=N.new('ShaderNodeMapRange'); r_.inputs['From Min'].default_value=.32; r_.inputs['From Max'].default_value=.68; r_.inputs['To Min'].default_value=lo; r_.inputs['To Max'].default_value=hi; L.new(n.outputs[0],r_.inputs[0]); s=N.new('ShaderNodeVectorMath'); s.operation='SCALE'; L.new(col,s.inputs[0]); L.new(r_.outputs[0],s.inputs['Scale']); col=s.outputs[0]
