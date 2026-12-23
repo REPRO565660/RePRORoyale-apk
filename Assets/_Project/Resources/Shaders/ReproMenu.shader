@@ -66,14 +66,14 @@ Shader "Repro/Menu"
                 c += c * mask.g * _Neon;
 
                 // Молния освещает город и кромку бойца
-                half lum = dot(c, half3(0.3, 0.59, 0.11));
-                c += _Flash * (mask.b * half3(0.10, 0.14, 0.22) + lum * half3(0.7, 0.9, 1.25)) * smoothstep(0.30, 0.75, q.x);
+                half sky = mask.b * smoothstep(0.62, 0.95, q.x) * smoothstep(0.35, 0.95, q.y);
+                c += _Flash * (sky * half3(0.05, 0.08, 0.14) + c * half3(0.75, 1.0, 1.35)) * smoothstep(0.30, 0.75, q.x);
 
                 float2 p = float2(i.uv.x * _Aspect, i.uv.y);
                 float far = rain(p, 95.0, 0.10, 1.5, 1.0) * 0.5 + rain(p * 1.02 + 3.1, 58.0, 0.14, 1.9, 20.0) * 0.75;
                 float near = rain(p + 7.7, 19.0, 0.24, 2.6, 40.0);
                 half3 lit = lerp(half3(0.16, 0.30, 0.42), half3(0.50, 0.24, 0.55), smoothstep(0.55, 0.95, i.uv.x));
-                c += lit * (far * mask.b * 0.30 + near * 0.10) * (0.35 + 0.65 * smoothstep(0.2, 0.7, i.uv.x)) * (1.0 + _Flash);
+                c += lit * (far * mask.b * 0.30 + near * 0.045) * (0.35 + 0.65 * smoothstep(0.2, 0.7, i.uv.x)) * (1.0 + _Flash);
 
                 float2 v = i.uv - 0.5;
                 c *= 1.0 - dot(v, v) * 0.45;

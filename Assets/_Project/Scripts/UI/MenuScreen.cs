@@ -74,9 +74,9 @@ public class MenuScreen : MonoBehaviour
 
     private IEnumerator Lightning()
     {
-        flash = 0.9f;
+        flash = 0.7f;
         yield return new WaitForSecondsRealtime(0.11f);
-        flash = 1.25f;
+        flash = 1f;
         yield return new WaitForSecondsRealtime(Random.Range(0.5f, 1.1f));
         Sfx.Ui("thunder", 0.7f);
     }
@@ -96,7 +96,7 @@ public class MenuScreen : MonoBehaviour
         if (mat != null)
         {
             float settle = 1f - Mathf.Exp(-t * 0.7f);
-            var shift = new Vector2(Mathf.Sin(t * 0.37f) * 0.011f + tilt.x * 0.016f, Mathf.Sin(t * 0.29f + 1f) * 0.006f + tilt.y * 0.010f);
+            var shift = new Vector2(Mathf.Sin(t * 0.37f) * 0.006f + tilt.x * 0.008f, Mathf.Sin(t * 0.29f + 1f) * 0.003f + tilt.y * 0.005f);
             mat.SetVector("_View", new Vector4(shift.x, shift.y, Mathf.Lerp(1.16f, 1.02f, settle) + 0.012f * Mathf.Sin(t * 0.21f), 0f));
             mat.SetFloat("_Neon", neon);
             mat.SetFloat("_Flash", flash * flash);

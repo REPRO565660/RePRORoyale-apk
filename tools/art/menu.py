@@ -28,7 +28,7 @@ bg=np.zeros((BH,BW,3),np.float32); bg[:,X0:]=vis; mask=np.zeros((BH,BW),np.float
 pw,ph=236,300; patch=vis[8:8+ph,4:4+pw]; det=patch/np.maximum(cv2.GaussianBlur(patch,(0,0),38),1e-3); det=np.concatenate([det,det[:,::-1]],1); det=np.concatenate([det,det[::-1]],0)
 det=np.tile(det,(BH//det.shape[0]+2,X0//det.shape[1]+2,1)); det=np.roll(det,(140,57),(0,1))[:BH,:X0]
 lim=700; row=vis[:,:34].mean(1,keepdims=True).copy(); row[lim:]=row[lim-60:lim].mean(0); kern=np.hanning(161); kern/=kern.sum()
-row=np.stack([np.convolve(np.pad(row[:,0,c],80,'edge'),kern,'valid') for c in range(3)],1)[:,None].astype(np.float32); syn=row*det
+row=np.stack([np.convolve(np.pad(row[:,0,c],80,'edge'),kern,'valid') for c in range(3)],1)[:,None].astype(np.float32); syn=row*(1+(det-1)*(1-.65*ss(60,420,X0-1-np.arange(X0,dtype=np.float32)))[None,:,None])
 near=(X0-1-np.arange(X0,dtype=np.float32)); far=ss(4,56,near)[None,:,None]; mir=vis[:,np.clip(near,0,60).astype(int)]; ext=(mir*(1-far)+syn*far).astype(np.float32)
 noise=cv2.GaussianBlur(np.random.default_rng(2).standard_normal((BH,X0)).astype(np.float32),(0,0),60); ext=ext*(1+noise[...,None]/np.abs(noise).max()*.25*far)
 bg[:,:X0]=ext
@@ -44,7 +44,7 @@ bg=np.clip(base,0,1)
 # Глубина: 0 — далеко, 1 — лицо. Стена слева ближе города справа
 wall=(1-ss(X0+330,X0+800,x))*.30; mask*=np.clip(fade*1.6,0,1)
 cx,cy=X0+735*K*z,(900-95)*K*z; dome=np.clip(1-((x-cx)/(760*K*z))**2-((y-cy)/(1000*K*z))**2,0,1)**.5
-depth=cv2.GaussianBlur(np.clip(wall*(1-mask)+mask*(.55+.45*dome),0,1).astype(np.float32),(0,0),7)
+wide=cv2.dilate(mask,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(45,45))); depth=np.maximum(wall*(1-wide),wide*(.62+.38*dome)).astype(np.float32); depth=cv2.GaussianBlur(np.clip(depth,0,1),(0,0),20)   # шире силуэта: край шлема не тянется
 # Неон: яркие насыщенные места фона и отражения в стекле маски
 mx,mn=bg.max(2),bg.min(2); sat=(mx-mn)/(mx+1e-4); neon=ss(.42,.75,mx)*ss(.45,.75,sat)*(bg[...,2]<bg[...,0]*2.2); neon=cv2.GaussianBlur(neon.astype(np.float32),(0,0),5)
 neon=np.clip(neon*1.3,0,1)
