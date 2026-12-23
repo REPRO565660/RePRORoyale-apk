@@ -118,13 +118,33 @@ public class BotAI : MonoBehaviour
             float d = to.magnitude;
             if (d > bestDist || d < 0.01f) continue;
 
-            if (Physics.Raycast(eye, to / d, out RaycastHit hit, d) && hit.collider.GetComponentInParent<Health>() == h)
+            if (Sees(eye, to / d, d, h))
             {
                 best = h;
                 bestDist = d;
             }
         }
         return best;
+    }
+
+    private static readonly RaycastHit[] sight = new RaycastHit[24];
+
+    /// Первое препятствие на пути взгляда — это цель? Свои зоны попаданий не мешают: они движутся вместе с телом
+    private bool Sees(Vector3 eye, Vector3 dir, float dist, Health who)
+    {
+        int n = Physics.RaycastNonAlloc(eye, dir, sight, dist);
+        float best = float.MaxValue;
+        Health first = null;
+        for (int i = 0; i < n; i++)
+        {
+            if (sight[i].distance >= best) continue;
+            Health h = sight[i].collider.GetComponentInParent<Health>();
+            if (h == self) continue;
+            if (h == null && sight[i].collider.isTrigger) continue;     // предметы на земле
+            best = sight[i].distance;
+            first = h;
+        }
+        return first == who;
     }
 
     private void Shoot()

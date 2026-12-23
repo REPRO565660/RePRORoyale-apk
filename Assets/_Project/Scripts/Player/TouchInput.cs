@@ -71,6 +71,8 @@ public class TouchInput : MonoBehaviour
 
                 case TouchPhase.Moved:
                 case TouchPhase.Stationary:
+                    // Палец на кнопке огня тоже водит прицелом: можно стрелять и целиться одним пальцем
+                    if (FireHeld && lookFinger < 0 && t.fingerId != moveFinger && t.position.x >= half) lookFinger = t.fingerId;
                     if (t.fingerId == moveFinger)
                         Move = Vector2.ClampMagnitude((t.position - moveOrigin) / joystickRadius, 1f);
                     else if (t.fingerId == lookFinger)

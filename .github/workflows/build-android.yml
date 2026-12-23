@@ -77,7 +77,7 @@ jobs:
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f 2>/dev/null | sort | tail -n 1)
           SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -n 1)
           APK=$(find build -name "*.apk" 2>/dev/null | head -n 1)
-          if [ -n "$AAPT" ] && [ -n "$APK" ]; then "$AAPT" dump badging "$APK" | head -n 8; fi
+          if [ -n "$AAPT" ] && [ -n "$APK" ]; then "$AAPT" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|launchable)"; fi
           if [ -n "$APK" ]; then
             if [ -z "$SIGNER" ]; then echo "apksigner не найден, подпись не проверена"; exit 1; fi
             "$SIGNER" verify --verbose "$APK" || { echo "APK без корректной подписи, на телефон не установится"; exit 1; }

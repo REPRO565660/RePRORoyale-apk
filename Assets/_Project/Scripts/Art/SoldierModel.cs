@@ -224,7 +224,12 @@ public class SoldierModel : MonoBehaviour
             d.Sample(deathT / d.Length, tmp);
             pose.Blend(tmp, dt <= 0f ? 1f : Mathf.Clamp01(deathT / 0.15f));
             Apply(pose, bones, weaponBone);
-            if (deathT > 14f) model.localPosition = Vector3.down * (deathT - 14f) * 0.25f;
+            // Тела ботов через время уходят под землю и выключаются; своё остаётся в кадре финала
+            if (controller == null && deathT > 14f)
+            {
+                model.localPosition = Vector3.down * (deathT - 14f) * 0.25f;
+                if (deathT > 18f) gameObject.SetActive(false);
+            }
             return;
         }
 
