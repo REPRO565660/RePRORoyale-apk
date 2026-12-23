@@ -57,6 +57,8 @@ public class EntityState
     public float x, y, z, r;   // позиция и поворот по Y
     public bool a;             // жив
     public float h;            // здоровье
+    public string w;           // Id оружия в руках
+    public int s;              // счётчик выстрелов: по нему клиент рисует стрельбу
 }
 
 /// Снимок мира: 10 раз в секунду всем игрокам

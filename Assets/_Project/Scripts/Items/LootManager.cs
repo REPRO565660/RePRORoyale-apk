@@ -58,11 +58,9 @@ public class LootManager : MonoBehaviour
     /// Создаёт предмет на земле. groundPosition — точка на земле; id задаётся только при сетевом создании.
     public ItemPickup Spawn(ItemInstance item, Vector3 groundPosition, int id = -1)
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = new GameObject("Предмет");
         go.transform.position = groundPosition + Vector3.up * 0.25f;
-        go.transform.localScale = Vector3.one * 0.5f;
-        go.GetComponent<Collider>().enabled = false;      // не мешает ходьбе и лучам
-        CharacterFactory.Paint(go, (item.IsWeapon || item.IsArmor) ? item.GradeColor : item.Def.Tint);
+        go.AddComponent<LootGlow>().Build(item);
 
         ItemPickup pickup = go.AddComponent<ItemPickup>();
         pickup.Id = id >= 0 ? id : nextId++;

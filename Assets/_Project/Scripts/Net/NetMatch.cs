@@ -98,12 +98,15 @@ public class NetMatch : MonoBehaviour
         {
             Health h = match.Entities[i];
             Vector3 p = h.transform.position;
+            Weapon weapon = h.GetComponent<Weapon>();
             list[i] = new EntityState
             {
                 i = i, x = p.x, y = p.y, z = p.z,
                 r = h.transform.eulerAngles.y,
                 a = !h.IsDead,
                 h = h.CurrentHealth,
+                w = weapon != null && weapon.Item != null ? weapon.Item.Def.Id : "",
+                s = weapon != null ? weapon.ShotCount : 0,
             };
         }
         w.e = list;
@@ -253,7 +256,7 @@ public class NetMatch : MonoBehaviour
             if (e.i < 0 || e.i >= match.Entities.Count || e.i == NetSession.You) continue;
             Health h = match.Entities[e.i];
             h.SetNetHp(e.h);
-            if (h.TryGetComponent(out RemoteVisual v)) v.SetState(new Vector3(e.x, e.y, e.z), e.r, e.a);
+            if (h.TryGetComponent(out RemoteVisual v)) v.SetState(new Vector3(e.x, e.y, e.z), e.r, e.a, e.w, e.s);
         }
     }
 

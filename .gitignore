@@ -35,3 +35,6 @@ draft.mp4
 final.mp4
 check.png
 __pycache__/
+
+# Знак для сборки: напечатать снимки игры в журнал
+.preview

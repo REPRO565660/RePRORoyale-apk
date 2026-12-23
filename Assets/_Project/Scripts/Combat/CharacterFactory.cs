@@ -10,10 +10,10 @@ public enum CharacterRole
     Visual,    // персонаж на клиенте: только показ, положение приходит с хоста
 }
 
-/// Собирает персонажа кодом из примитивов. Поэтому прототипу не нужны префабы.
+/// Собирает персонажа кодом: здоровье, оружие, управление, зоны попаданий и модель бойца (SoldierModel).
 public static class CharacterFactory
 {
-    public static GameObject Create(string name, Color color, CharacterRole role, Vector3 position, Quaternion rotation)
+    public static GameObject Create(string name, string theme, CharacterRole role, Vector3 position, Quaternion rotation)
     {
         var root = new GameObject(name);
         root.transform.SetPositionAndRotation(position, rotation);
@@ -25,7 +25,7 @@ public static class CharacterFactory
         if (role == CharacterRole.Visual)
         {
             root.AddComponent<RemoteVisual>();
-            AddBody(root, health, color);
+            AddBody(root, health, theme);
             return root;
         }
 
@@ -61,7 +61,7 @@ public static class CharacterFactory
             }
         }
 
-        AddBody(root, health, color);
+        AddBody(root, health, theme);
 
         // Клиент по Wi-Fi: инвентарь ведёт хост, стартового набора здесь нет
         bool mirror = role == CharacterRole.Player && NetSession.Active && !NetSession.IsHost;
@@ -70,52 +70,40 @@ public static class CharacterFactory
         return root;
     }
 
-    /// Окраска объекта (URP Lit использует _BaseColor)
-    public static void Paint(GameObject go, Color color)
+    private static void AddBody(GameObject root, Health health, string theme)
     {
-        Renderer r = go.GetComponent<Renderer>();
-        if (r == null) return;
-        Material m = r.material;
-        m.color = color;
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+        // Зоны попаданий невидимы: форму бойца показывает модель
+        AddPart(root, health, "Голова", BodyPart.Head, new Vector3(0f, 1.66f, 0.04f), 0.15f, 0f);
+        AddPart(root, health, "Корпус", BodyPart.Chest, new Vector3(0f, 1.18f, 0f), 0.27f, 0.75f);
+        AddPart(root, health, "Ноги", BodyPart.Limb, new Vector3(0f, 0.44f, 0f), 0.22f, 0.88f);
+        SoldierModel model = SoldierModel.Attach(root, health, theme);
+        // Голова и корпус ходят вместе с костями: присед и наклон честно меняют зоны попаданий
+        root.transform.Find("Голова").SetParent(model.Bone("Head"), true);
+        root.transform.Find("Корпус").SetParent(model.Bone("Chest"), true);
     }
 
-    private static void AddBody(GameObject root, Health health, Color color)
+    private static void AddPart(GameObject root, Health health, string partName, BodyPart part, Vector3 localPos, float radius, float height)
     {
-        AddPart(root, health, "Голова", BodyPart.Head, PrimitiveType.Sphere,
-            new Vector3(0f, 1.62f, 0f), new Vector3(0.3f, 0.3f, 0.3f), color);
-        AddPart(root, health, "Корпус", BodyPart.Chest, PrimitiveType.Capsule,
-            new Vector3(0f, 1.05f, 0f), new Vector3(0.55f, 0.45f, 0.55f), color);
-        AddPart(root, health, "Ноги", BodyPart.Limb, PrimitiveType.Capsule,
-            new Vector3(0f, 0.4f, 0f), new Vector3(0.35f, 0.35f, 0.35f), color * 0.7f);
-        AddGun(root);
-    }
-
-    private static void AddPart(GameObject root, Health health, string partName, BodyPart part,
-        PrimitiveType type, Vector3 localPos, Vector3 localScale, Color color)
-    {
-        GameObject go = GameObject.CreatePrimitive(type);
-        go.name = partName;
+        var go = new GameObject(partName);
         go.transform.SetParent(root.transform, false);
         go.transform.localPosition = localPos;
-        go.transform.localScale = localScale;
-        Paint(go, color);
 
         // Триггер: не толкает CharacterController, но луч его видит
-        go.GetComponent<Collider>().isTrigger = true;
+        if (height <= 0f)
+        {
+            SphereCollider c = go.AddComponent<SphereCollider>();
+            c.radius = radius;
+            c.isTrigger = true;
+        }
+        else
+        {
+            CapsuleCollider c = go.AddComponent<CapsuleCollider>();
+            c.radius = radius;
+            c.height = height;
+            c.isTrigger = true;
+        }
         Hitbox box = go.AddComponent<Hitbox>();
         box.Part = part;
         box.Owner = health;
-    }
-
-    private static void AddGun(GameObject root)
-    {
-        GameObject gun = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        gun.name = "Оружие в руке";
-        gun.transform.SetParent(root.transform, false);
-        gun.transform.localPosition = new Vector3(0.25f, 1.25f, 0.35f);
-        gun.transform.localScale = new Vector3(0.1f, 0.12f, 0.3f);
-        gun.GetComponent<Collider>().enabled = false;
-        Paint(gun, new Color(0.15f, 0.15f, 0.15f));
     }
 }

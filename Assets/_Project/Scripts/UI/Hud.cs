@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,6 +22,9 @@ public class Hud : MonoBehaviour
     {
         resultPanel.SetActive(false);
         match.Ended += OnEnded;
+        CombatHud combat = CombatHud.Create(GetComponent<Canvas>(), match);
+        Transform buttons = transform.Find("Управление");
+        if (buttons != null) combat.SetControls(buttons.GetComponent<CanvasGroup>());
     }
 
     private void OnDestroy()
@@ -42,14 +46,14 @@ public class Hud : MonoBehaviour
         Inventory inv = p.GetComponent<Inventory>();
         Weapon w = p.GetComponent<Weapon>();
 
-        string hp = $"HP {Mathf.CeilToInt(h.CurrentHealth)}";
+        string hp = $"{Mathf.CeilToInt(h.CurrentHealth)}";
         if (h.CurrentVest > 0f) hp += $"   жилет {Mathf.CeilToInt(h.CurrentVest)}";
         if (h.CurrentHelmet > 0f) hp += $"   шлем {Mathf.CeilToInt(h.CurrentHelmet)}";
         hpText.text = hp;
 
         ItemInstance active = inv.ActiveWeapon;
         if (active == null) ammoText.text = "Без оружия";
-        else ammoText.text = $"{active.Title}\n{w.Ammo} / {w.Reserve}" + (w.IsReloading ? "  перезарядка…" : "");
+        else ammoText.text = $"<size=150%><b>{w.Ammo}</b></size> / {w.Reserve}\n<size=75%>{active.Title}{(w.IsReloading ? "  перезарядка…" : "")}</size>";
 
         if (inv.IsUsing)
         {
@@ -69,6 +73,13 @@ public class Hud : MonoBehaviour
 
     private void OnEnded(bool won, int place)
     {
+        StartCoroutine(ShowResult(won, place));
+    }
+
+    /// Итог появляется после киношной паузы
+    private IEnumerator ShowResult(bool won, int place)
+    {
+        yield return new WaitForSecondsRealtime(3.4f);
         resultPanel.SetActive(true);
         string kills = $"\nУбийств: {match.Kills}";
         resultText.text = won

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,14 +13,17 @@ public class MatchManager : MonoBehaviour
     [SerializeField] private ThirdPersonCamera cam;
     [SerializeField] private int botCount = 25;     // одиночный матч: по ТЗ 20–30 ботов
 
-    private static readonly Color HumanColor = new Color(0.2f, 0.6f, 1f);
-    private static readonly Color RemoteHumanColor = new Color(0.4f, 0.8f, 0.5f);
-    private static readonly Color BotColor = new Color(0.9f, 0.35f, 0.3f);
+    // Расцветка формы: свой — зелёный камуфляж, живые соперники — чёрная форма, боты — песочная или чёрная
+    private const string HumanTheme = "green";
+    private const string RemoteTheme = "black";
+    private static string BotTheme(int i) => i % 3 == 0 ? "black" : "tan";
 
     public ThirdPersonController Player { get; private set; }
     public readonly List<Health> Entities = new List<Health>();
     public bool Finished { get; private set; }
     public bool Spawned { get; private set; }
+    /// Идёт заставка: управление и боты ждут
+    public bool Intro { get; private set; }
     public int TotalPlayers => Entities.Count;
     public int Kills => Player != null ? Player.Health.Kills : 0;
 
@@ -60,6 +64,7 @@ public class MatchManager : MonoBehaviour
         if (LootManager.Instance == null) gameObject.AddComponent<LootManager>();
         if (Networked) net = gameObject.AddComponent<NetMatch>();
 
+        WorldArt.ApplyLighting();
         zone.Remote = IsClient;
         island.Build();
         zone.Begin(island.Center, island.Radius);
@@ -108,16 +113,16 @@ public class MatchManager : MonoBehaviour
             if (i == 0)
             {
                 string playerName = Networked ? NetSession.Names[0] : "Игрок";
-                go = CharacterFactory.Create(playerName, HumanColor, CharacterRole.Player, spawns[i], rot);
+                go = CharacterFactory.Create(playerName, HumanTheme, CharacterRole.Player, spawns[i], rot);
                 BindPlayer(go);
             }
             else if (i < humans)
             {
-                go = CharacterFactory.Create(NetSession.Names[i], RemoteHumanColor, CharacterRole.NetHuman, spawns[i], rot);
+                go = CharacterFactory.Create(NetSession.Names[i], RemoteTheme, CharacterRole.NetHuman, spawns[i], rot);
             }
             else
             {
-                go = CharacterFactory.Create("Бот " + i.ToString("00"), BotColor, CharacterRole.Bot, spawns[i], rot);
+                go = CharacterFactory.Create("Бот " + i.ToString("00"), BotTheme(i), CharacterRole.Bot, spawns[i], rot);
             }
             Register(go.GetComponent<Health>());
         }
@@ -134,16 +139,16 @@ public class MatchManager : MonoBehaviour
             GameObject go;
             if (i == NetSession.You)
             {
-                go = CharacterFactory.Create(NetSession.Names[i], HumanColor, CharacterRole.Player, init.spawns[i], Quaternion.identity);
+                go = CharacterFactory.Create(NetSession.Names[i], HumanTheme, CharacterRole.Player, init.spawns[i], Quaternion.identity);
                 BindPlayer(go);
             }
             else if (i < humans)
             {
-                go = CharacterFactory.Create(NetSession.Names[i], RemoteHumanColor, CharacterRole.Visual, init.spawns[i], Quaternion.identity);
+                go = CharacterFactory.Create(NetSession.Names[i], RemoteTheme, CharacterRole.Visual, init.spawns[i], Quaternion.identity);
             }
             else
             {
-                go = CharacterFactory.Create("Бот " + i.ToString("00"), BotColor, CharacterRole.Visual, init.spawns[i], Quaternion.identity);
+                go = CharacterFactory.Create("Бот " + i.ToString("00"), BotTheme(i), CharacterRole.Visual, init.spawns[i], Quaternion.identity);
             }
             Entities.Add(go.GetComponent<Health>());
         }
@@ -154,6 +159,36 @@ public class MatchManager : MonoBehaviour
         Spawned = true;
     }
 
+    /// Заставка перед матчем: облёт ближайшей точки и посадка в глаза бойца
+    private IEnumerator PlayIntro()
+    {
+        Cinematics cine = cam.GetComponent<Cinematics>();
+        if (cine == null) yield break;
+        Intro = true;
+        Vector3 poi = Vector3.zero;
+        float best = float.MaxValue;
+        foreach (Vector3 c in island.PoiCenters)
+        {
+            float d = (c - Player.transform.position).sqrMagnitude;
+            if (d < best) { best = d; poi = c; }
+        }
+        // Боец смотрит в сторону ближайшей точки интереса
+        Vector3 look = poi - Player.transform.position;
+        look.y = 0f;
+        if (look.sqrMagnitude > 1f) Player.transform.rotation = Quaternion.LookRotation(look);
+        yield return cine.Intro(Player.transform, poi);
+        Intro = false;
+        Sfx.Music("wind", 0.35f, true);
+    }
+
+    private void OnMatchEnded(bool won, int place)
+    {
+        SoldierModel model = Player.GetComponent<SoldierModel>();
+        if (!won && model != null) model.Die();
+        Cinematics cine = cam.GetComponent<Cinematics>();
+        if (cine != null) cine.StartCoroutine(cine.Finale(Player.transform, won));
+    }
+
     private void BindPlayer(GameObject playerGo)
     {
         Player = playerGo.GetComponent<ThirdPersonController>();
@@ -161,6 +196,9 @@ public class MatchManager : MonoBehaviour
         cam.Controller = Player;
         playerGo.GetComponent<PlayerShooter>().ShotCamera = cam.Cam;
         TouchInput.Instance.Player = Player;
+        if (cam.GetComponent<Cinematics>() == null) cam.gameObject.AddComponent<Cinematics>();
+        Ended += OnMatchEnded;
+        StartCoroutine(PlayIntro());
     }
 
     private void Register(Health h)
@@ -185,8 +223,8 @@ public class MatchManager : MonoBehaviour
         if (dead.IsHuman) dead.Place = AliveCount + 1;
         if (dead == Player.Health) Ended?.Invoke(false, dead.Place);
 
-        // Выбывший участник уходит с карты; игрок на этом телефоне остаётся и видит итоги
-        if (dead != Player.Health) dead.gameObject.SetActive(false);
+        // Боец падает и остаётся лежать; позже SoldierModel убирает тело
+        if (dead.TryGetComponent(out SoldierModel body)) body.Die();
 
         if (AliveCount == 1)
         {

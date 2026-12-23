@@ -13,6 +13,8 @@ public class TouchInput : MonoBehaviour
     public Vector2 Move { get; private set; }
     public Vector2 LookDelta { get; private set; }
     public bool FireHeld { get; private set; }
+    public bool MoveActive => moveFinger >= 0;
+    public Vector2 MoveOrigin => moveOrigin;
     public ThirdPersonController Player { get; set; }
 
     private int moveFinger = -1;
@@ -74,6 +76,11 @@ public class TouchInput : MonoBehaviour
     public void OnJumpButton() => Player?.RequestJump();
     public void OnCrouchButton() => Player?.ToggleCrouch();
     public void OnAimButton() => Player?.ToggleAim();
+    public void OnViewButton()
+    {
+        ThirdPersonCamera c = FindObjectOfType<ThirdPersonCamera>();
+        if (c != null) c.ToggleView();
+    }
     public void OnReloadButton() => Player?.GetComponent<PlayerShooter>()?.Reload();
     public void OnPickupButton() => Player?.GetComponent<Inventory>()?.PickupNearest(2.5f);
     public void OnSwitchWeaponButton() => Player?.GetComponent<Inventory>()?.SwitchWeapon();

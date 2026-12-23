@@ -37,6 +37,11 @@ jobs:
       - name: Получить код
         uses: actions/checkout@v4
 
+      # В рабочих ветках Unity печатает в журнал снимки игры (Editor/PreviewShots.cs), чтобы проверить картинку.
+      - name: Включить снимки для проверки
+        if: github.ref != 'refs/heads/main'
+        run: touch .preview
+
       - name: Кэш папки Library
         uses: actions/cache@v4
         with:

@@ -24,6 +24,10 @@ public class BotAI : MonoBehaviour
     private float nextRoam;
     private float nextMove;
     private float nextLootSearch;
+    private float nextStrafe;
+    private float burstUntil;
+    private float pauseUntil;
+    private SoldierModel model;
 
     private void Awake()
     {
@@ -37,11 +41,15 @@ public class BotAI : MonoBehaviour
     {
         MatchManager match = MatchManager.Instance;
         SafeZone zone = SafeZone.Instance;
-        if (self.IsDead || match == null || zone == null || match.Finished)
+        if (self.IsDead || match == null || zone == null || match.Finished || match.Intro)
         {
-            agent.isStopped = true;
+            if (agent.isOnNavMesh) agent.isStopped = true;
             return;
         }
+        if (model == null) model = GetComponent<SoldierModel>();
+        model.Aiming = target != null;
+        agent.updateRotation = target == null;
+        agent.speed = target != null ? 2.6f : 4.2f;
         agent.isStopped = false;
 
         if (target != null && target.IsDead) target = null;
@@ -64,14 +72,16 @@ public class BotAI : MonoBehaviour
         if (target != null)
         {
             float dist = Vector3.Distance(transform.position, target.transform.position);
+            FaceTowards(target.transform.position);
+            Vector3 to = target.transform.position + Vector3.up * target.AimHeight - (transform.position + Vector3.up * 1.5f);
+            model.Pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
             if (dist > engageDistance)
             {
                 MoveTo(target.transform.position);
             }
             else
             {
-                agent.ResetPath();
-                FaceTowards(target.transform.position);
+                Strafe(dist);
                 Shoot();
             }
             return;
@@ -104,7 +114,7 @@ public class BotAI : MonoBehaviour
         foreach (Health h in match.Entities)
         {
             if (h == self || h.IsDead) continue;
-            Vector3 to = h.transform.position + Vector3.up * 1.2f - eye;
+            Vector3 to = h.transform.position + Vector3.up * h.AimHeight - eye;
             float d = to.magnitude;
             if (d > bestDist || d < 0.01f) continue;
 
@@ -120,8 +130,17 @@ public class BotAI : MonoBehaviour
     private void Shoot()
     {
         if (inventory.IsUsing) return;      // во время лечения не стреляет
+        if (Time.time < pauseUntil) return;
+        if (Time.time > burstUntil)
+        {
+            // Очередь, потом пауза, чтобы выровнять ствол
+            burstUntil = Time.time + Random.Range(0.9f, 1.7f);
+            pauseUntil = Time.time + Random.Range(0.25f, 0.8f);
+            return;
+        }
+        if (Vector3.Angle(transform.forward, target.transform.position - transform.position) > 25f) return;
         Vector3 eye = transform.position + Vector3.up * 1.5f;
-        Vector3 aimPoint = target.transform.position + Vector3.up * 1.2f;
+        Vector3 aimPoint = target.transform.position + Vector3.up * target.AimHeight;
         Vector3 dir = (aimPoint - eye).normalized;
         dir = Quaternion.Euler(
             Random.Range(-aimErrorDegrees, aimErrorDegrees),
@@ -197,6 +216,18 @@ public class BotAI : MonoBehaviour
         if (Time.time < nextMove) return;
         nextMove = Time.time + 0.25f;
         agent.SetDestination(point);
+    }
+
+    /// В бою бот не стоит столбом: уходит в сторону, сближается или отступает
+    private void Strafe(float dist)
+    {
+        if (Time.time < nextStrafe) return;
+        nextStrafe = Time.time + Random.Range(0.8f, 1.9f);
+        if (Random.value < 0.25f) { agent.ResetPath(); return; }
+        Vector3 d = (target.transform.position - transform.position).normalized;
+        Vector3 side = Vector3.Cross(Vector3.up, d) * (Random.value < 0.5f ? -1f : 1f);
+        Vector3 p = transform.position + side * Random.Range(2f, 4.5f) + d * (dist > 14f ? 2.5f : dist < 6f ? -2.5f : 0f);
+        if (NavMesh.SamplePosition(p, out NavMeshHit hit, 2f, NavMesh.AllAreas)) agent.SetDestination(hit.position);
     }
 
     private void FaceTowards(Vector3 point)

@@ -19,9 +19,15 @@ public class Health : MonoBehaviour
     public int Kills;         // убийств в матче
     public int Place;         // место, когда выбыл или победил; 0, пока матч идёт
     public bool Won;
+    public float AimHeight = 1.2f;   // куда целятся боты: у присевшего ниже
 
     public event System.Action<Health> Died;
     public event System.Action Changed;
+
+    /// Любое попадание в матче: (кто пострадал, урон, часть тела, кто стрелял). Для эффектов и HUD.
+    public static event System.Action<Health, float, BodyPart, Health> AnyDamage;
+    /// Любая смерть: (кто погиб, последнее попадание в голову)
+    public static event System.Action<Health, bool> AnyDeath;
 
     private void Awake()
     {
@@ -50,6 +56,8 @@ public class Health : MonoBehaviour
     /// Клиент по Wi-Fi: состояние приходит с хоста. Урон и смерть здесь не считаются.
     public void ApplyNet(float hp, float vest, float helmet, int kills, int place, bool won)
     {
+        float lost = CurrentHealth - hp;
+        bool wasAlive = !IsDead;
         CurrentHealth = hp;
         CurrentVest = vest;
         CurrentHelmet = helmet;
@@ -57,12 +65,16 @@ public class Health : MonoBehaviour
         Place = place;
         Won = won;
         Changed?.Invoke();
+        if (lost > 0.5f && wasAlive) AnyDamage?.Invoke(this, lost, BodyPart.Chest, null);
+        if (wasAlive && IsDead) AnyDeath?.Invoke(this, false);
     }
 
     /// Клиент по Wi-Fi: только здоровье (для других игроков и ботов)
     public void SetNetHp(float hp)
     {
+        bool died = !IsDead && hp <= 0f;
         CurrentHealth = hp;
+        if (died) AnyDeath?.Invoke(this, false);
     }
 
     /// Возвращает фактический урон. attacker может быть null (зона).
@@ -95,8 +107,13 @@ public class Health : MonoBehaviour
         CurrentHealth = Mathf.Max(0f, CurrentHealth - dmg);
         LastAttacker = attacker;
         Changed?.Invoke();
+        AnyDamage?.Invoke(this, dmg, part, attacker);
 
-        if (IsDead) Died?.Invoke(this);
+        if (IsDead)
+        {
+            Died?.Invoke(this);
+            AnyDeath?.Invoke(this, part == BodyPart.Head);
+        }
         return dmg;
     }
 }

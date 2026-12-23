@@ -26,7 +26,6 @@ public static class ReproBuild
 
     private static readonly Color PanelColor = new Color(0.07f, 0.08f, 0.10f, 0.96f);
     private static readonly Color ButtonColor = new Color(0.20f, 0.32f, 0.42f, 1f);
-    private static readonly Color FireColor = new Color(0.75f, 0.25f, 0.20f, 1f);
     private static readonly Color AccentColor = new Color(0.90f, 0.45f, 0.15f, 1f);
 
     /// Точка входа для CI: buildMethod = ReproBuild.BuildApk
@@ -36,7 +35,9 @@ public static class ReproBuild
         {
             EnsureTmpEssentials();
             ConfigurePlayer();
+            ConfigureGraphics();
             CreateScenes();
+            if (PreviewShots.Requested) PreviewShots.Run();
 
             string apkPath = Path.Combine(ProjectRoot(), ApkRelativePath);
             Directory.CreateDirectory(Path.GetDirectoryName(apkPath));
@@ -111,6 +112,20 @@ public static class ReproBuild
         EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
     }
 
+    /// Линейный цвет для реалистичного света; варианты шейдеров для пачек одинаковых моделей не вырезаются
+    private static void ConfigureGraphics()
+    {
+        PlayerSettings.colorSpace = ColorSpace.Linear;
+        PlayerSettings.gpuSkinning = true;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3, UnityEngine.Rendering.GraphicsDeviceType.Vulkan });
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        var gs = new SerializedObject(UnityEngine.Rendering.GraphicsSettings.GetGraphicsSettings());
+        SerializedProperty strip = gs.FindProperty("m_InstancingStripping");
+        if (strip != null) strip.intValue = 2;       // Keep All
+        gs.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     /// TextMeshPro без своих ресурсов не рисует текст: импортируем Essential Resources из пакета.
     private static void EnsureTmpEssentials()
     {
@@ -161,17 +176,28 @@ public static class ReproBuild
         Transform root = canvas.transform;
         MainMenu menu = canvas.gameObject.AddComponent<MainMenu>();
 
-        AddText(MakeRect(root, "Заголовок", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(1200f, 140f)),
-            "RePRO Royale", 96f, TextAlignmentOptions.Center);
+        new GameObject("Сцена меню").AddComponent<MenuStage>();
+        WorldArt.ApplyLighting();
 
-        Button play = MakeButton(root, "Играть", new Vector2(0.5f, 0.5f), new Vector2(0f, 180f), new Vector2(560f, 100f), 44f);
-        Button lan = MakeButton(root, "Игра по Wi-Fi", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(560f, 100f), 44f);
-        Button about = MakeButton(root, "О игре", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(560f, 100f), 44f);
-        Button quit = MakeButton(root, "Выход", new Vector2(0.5f, 0.5f), new Vector2(0f, -180f), new Vector2(560f, 100f), 44f);
+        // Затемнение слева, чтобы надписи читались на любом фоне
+        RectTransform shade = MakeRect(root, "Тень", new Vector2(0f, 0.5f), new Vector2(330f, 0f), new Vector2(660f, 1400f));
+        shade.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.04f, 0.55f);
 
-        AddText(MakeRect(root, "Подпись чувствительности", new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(800f, 50f)),
-            "Чувствительность обзора", 34f, TextAlignmentOptions.Center);
-        Slider sensitivity = MakeSlider(root, new Vector2(0f, -360f));
+        TMP_Text title = AddText(MakeRect(root, "Заголовок", new Vector2(0f, 0.5f), new Vector2(350f, 330f), new Vector2(560f, 200f)),
+            "RePRO\nROYALE", 92f, TextAlignmentOptions.Left);
+        title.fontStyle = FontStyles.Bold;
+        title.characterSpacing = 6f;
+        title.lineSpacing = -22f;
+
+        Button play = MakeButton(root, "Играть", new Vector2(0f, 0.5f), new Vector2(320f, 120f), new Vector2(500f, 96f), 44f);
+        play.GetComponent<Image>().color = AccentColor;
+        Button lan = MakeButton(root, "Игра по Wi-Fi", new Vector2(0f, 0.5f), new Vector2(320f, 10f), new Vector2(500f, 84f), 36f);
+        Button about = MakeButton(root, "О игре", new Vector2(0f, 0.5f), new Vector2(320f, -88f), new Vector2(500f, 84f), 36f);
+        Button quit = MakeButton(root, "Выход", new Vector2(0f, 0.5f), new Vector2(320f, -186f), new Vector2(500f, 84f), 36f);
+
+        AddText(MakeRect(root, "Подпись чувствительности", new Vector2(0f, 0.5f), new Vector2(320f, -290f), new Vector2(500f, 50f)),
+            "Чувствительность обзора", 28f, TextAlignmentOptions.Left);
+        Slider sensitivity = MakeSlider(root, new Vector2(320f, -345f));
 
         RectTransform aboutPanel = MakePanel(root, "О игре: панель", PanelColor);
         TMP_Text aboutText = AddText(MakeRect(aboutPanel, "О игре: текст", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(1100f, 420f)),
@@ -209,6 +235,7 @@ public static class ReproBuild
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
         EnsureEventSystem();
 
+        WorldArt.ApplyLighting();       // туман и свет сохраняются в сцене, чтобы Unity не вырезал их из шейдеров
         ThirdPersonCamera cam = Camera.main.gameObject.AddComponent<ThirdPersonCamera>();
         IslandBuilder island = new GameObject("Остров").AddComponent<IslandBuilder>();
         SafeZone zone = new GameObject("Зона").AddComponent<SafeZone>();
@@ -223,37 +250,37 @@ public static class ReproBuild
         Hud hud = canvas.gameObject.AddComponent<Hud>();
         InventoryPanel inventory = canvas.gameObject.AddComponent<InventoryPanel>();
 
-        TMP_Text hp = AddText(MakeRect(root, "Здоровье", new Vector2(0f, 1f), new Vector2(320f, -40f), new Vector2(600f, 50f)),
-            "HP 100", 36f, TextAlignmentOptions.Left);
+        TMP_Text hp = AddText(MakeRect(root, "Здоровье", new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(430f, 44f)),
+            "100", 34f, TextAlignmentOptions.Left);
         TMP_Text alive = AddText(MakeRect(root, "Живые", new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1000f, 50f)),
             "", 30f, TextAlignmentOptions.Center);
-        TMP_Text zoneText = AddText(MakeRect(root, "Зона: таймер", new Vector2(1f, 1f), new Vector2(-320f, -40f), new Vector2(600f, 50f)),
-            "", 30f, TextAlignmentOptions.Right);
-        TMP_Text ammo = AddText(MakeRect(root, "Патроны", new Vector2(1f, 0f), new Vector2(-270f, 435f), new Vector2(500f, 110f)),
-            "", 32f, TextAlignmentOptions.Right);
-        TMP_Text prompt = AddText(MakeRect(root, "Подсказка", new Vector2(0.5f, 0f), new Vector2(0f, 180f), new Vector2(1000f, 60f)),
-            "", 34f, TextAlignmentOptions.Center);
+        TMP_Text zoneText = AddText(MakeRect(root, "Зона: таймер", new Vector2(1f, 1f), new Vector2(-320f, -40f), new Vector2(560f, 50f)),
+            "", 26f, TextAlignmentOptions.Right);
+        TMP_Text ammo = AddText(MakeRect(root, "Патроны", new Vector2(0.5f, 0f), new Vector2(400f, 84f), new Vector2(330f, 110f)),
+            "", 32f, TextAlignmentOptions.Left);
+        TMP_Text prompt = AddText(MakeRect(root, "Подсказка", new Vector2(0.5f, 0f), new Vector2(0f, 250f), new Vector2(1000f, 60f)),
+            "", 32f, TextAlignmentOptions.Center);
 
-        Button menuButton = MakeButton(root, "Меню", new Vector2(0f, 1f), new Vector2(110f, -110f), new Vector2(180f, 70f), 30f);
-        AddClick(menuButton, hud.BackToMenu);
+        // Все кнопки в одной группе: на время заставки она скрывается целиком
+        RectTransform pad = MakeFill(root, "Управление");
+        pad.gameObject.AddComponent<CanvasGroup>();
 
-        // Огонь держат пальцем (HoldRelay), остальные кнопки — по нажатию.
-        Button fire = MakeButton(root, "Огонь", new Vector2(1f, 0f), new Vector2(-150f, 250f), new Vector2(260f, 220f), 48f);
-        fire.GetComponent<Image>().color = FireColor;
+        // Огонь держат пальцем (HoldRelay), остальные кнопки — по нажатию. Второй «Огонь» — под левый палец.
+        var br = new Vector2(1f, 0f);
+        Button fire = RoundButton(pad, "fire", br, new Vector2(-250f, 330f), 230f);
+        fire.GetComponent<Image>().color = new Color(1f, 0.42f, 0.28f, 0.9f);
         fire.gameObject.AddComponent<HoldRelay>();
-
-        string[] labels = { "Прицел", "Присед", "Прыжок", "Перезарядка", "Подобрать", "Оружие", "Рюкзак" };
-        float[] xs = { -90f, -240f, -390f, -540f, -690f, -840f, -990f };
-        Button[] row = new Button[labels.Length];
-        for (int i = 0; i < labels.Length; i++)
-            row[i] = MakeButton(root, labels[i], new Vector2(1f, 0f), new Vector2(xs[i], 70f), new Vector2(140f, 100f), 24f);
-        AddClick(row[0], touch.OnAimButton);
-        AddClick(row[1], touch.OnCrouchButton);
-        AddClick(row[2], touch.OnJumpButton);
-        AddClick(row[3], touch.OnReloadButton);
-        AddClick(row[4], touch.OnPickupButton);
-        AddClick(row[5], touch.OnSwitchWeaponButton);
-        AddClick(row[6], inventory.TogglePanel);
+        Button fireLeft = RoundButton(pad, "fire", new Vector2(0f, 0f), new Vector2(170f, 610f), 140f);
+        fireLeft.gameObject.AddComponent<HoldRelay>();
+        AddClick(RoundButton(pad, "aim", br, new Vector2(-110f, 560f), 150f), touch.OnAimButton);
+        AddClick(RoundButton(pad, "jump", br, new Vector2(-110f, 150f), 140f), touch.OnJumpButton);
+        AddClick(RoundButton(pad, "crouch", br, new Vector2(-290f, 120f), 140f), touch.OnCrouchButton);
+        AddClick(RoundButton(pad, "reload", br, new Vector2(-460f, 190f), 130f), touch.OnReloadButton);
+        AddClick(RoundButton(pad, "swap", br, new Vector2(-480f, 360f), 130f), touch.OnSwitchWeaponButton);
+        AddClick(RoundButton(pad, "pickup", br, new Vector2(-330f, 540f), 130f), touch.OnPickupButton);
+        AddClick(RoundButton(pad, "bag", new Vector2(0f, 0f), new Vector2(560f, 110f), 120f), inventory.TogglePanel);
+        AddClick(RoundButton(pad, "view", new Vector2(1f, 1f), new Vector2(-80f, -140f), 100f), touch.OnViewButton);
+        AddClick(RoundButton(pad, "menu", new Vector2(0f, 1f), new Vector2(80f, -80f), 100f), hud.BackToMenu);
 
         // Рюкзак: сетка 4×3 и справа строка «надето»
         RectTransform invPanel = MakeRect(root, "Рюкзак", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300f, 720f));
@@ -359,9 +386,25 @@ public static class ReproBuild
         return button;
     }
 
+    /// Круглая полупрозрачная кнопка с иконкой из Resources/Art/Ui
+    private static Button RoundButton(Transform parent, string icon, Vector2 anchor, Vector2 pos, float size)
+    {
+        RectTransform rt = MakeRect(parent, icon, anchor, pos, new Vector2(size, size));
+        Image image = rt.gameObject.AddComponent<Image>();
+        image.sprite = Resources.Load<Sprite>("Art/Ui/round");
+        image.color = new Color(0.85f, 0.9f, 0.95f, 0.62f);
+        Button button = rt.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        RectTransform ic = MakeRect(rt, "Иконка", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size) * 0.56f);
+        Image i = ic.gameObject.AddComponent<Image>();
+        i.sprite = Resources.Load<Sprite>("Art/Ui/" + icon);
+        i.raycastTarget = false;
+        return button;
+    }
+
     private static Slider MakeSlider(Transform parent, Vector2 pos)
     {
-        RectTransform root = MakeRect(parent, "Чувствительность", new Vector2(0.5f, 0.5f), pos, new Vector2(560f, 40f));
+        RectTransform root = MakeRect(parent, "Чувствительность", new Vector2(0f, 0.5f), pos, new Vector2(500f, 30f));
         root.gameObject.AddComponent<Image>().color = new Color(0.25f, 0.25f, 0.30f, 1f);
         Slider slider = root.gameObject.AddComponent<Slider>();
 
