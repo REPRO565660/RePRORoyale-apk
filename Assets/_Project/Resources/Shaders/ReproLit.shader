@@ -19,7 +19,7 @@ Shader "Repro/Lit"
         #pragma surface surf Standard fullforwardshadows noforwardadd nolightmap nodynlightmap nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma target 3.0
         sampler2D _MainTex, _BumpMap;
-        fixed4 _Color;
+        half4 _Color;
         half _Bump, _Smooth, _Metal, _AlphaSmooth;
         struct Input { float2 uv_MainTex; fixed4 color : COLOR; };
 

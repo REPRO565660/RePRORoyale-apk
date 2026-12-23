@@ -37,7 +37,7 @@ public static class PreviewShots
         QualitySettings.shadowCascades = 2;
         QualitySettings.lodBias = 1.5f;
         QualitySettings.skinWeights = SkinWeights.FourBones;
-        GrassField.Radius = 36f;
+        GrassField.Radius = 30f;
         Camera cam = Camera.main;
         cam.allowHDR = true;
         cam.nearClipPlane = 0.05f;
@@ -56,7 +56,6 @@ public static class PreviewShots
         GrassField grass = island.GetComponent<GrassField>();
 
         Vector3 poi = island.PoiCenters[0];
-        Vector3 view = poi + new Vector3(-26f, 0f, -24f);
         Shot(cam, grass, "1-wide", poi + new Vector3(-52f, 17f, -44f), poi + Vector3.up * 3f, 50f);
 
         // Бойцы в разных позах на открытом месте
@@ -96,11 +95,12 @@ public static class PreviewShots
             cam.fieldOfView = 70f;
         }
         vm.Show(false);
-        Shot(cam, grass, "6-street", view + Vector3.up * 1.7f, poi + Vector3.up * 2.2f, 60f);
+        Vector3 street = Roads.Streets(0)[0];
+        Shot(cam, grass, "6-street", poi + street * 46f + Vector3.up * 1.7f, poi + Vector3.up * 2.4f, 62f);
         Vector3 wood = island.PoiCenters[3];
         Shot(cam, grass, "7-forest", wood + new Vector3(-20f, 1.7f, -30f), wood + Vector3.up * 3f, 60f);
         Vector3 port = island.PoiCenters[1];
-        Shot(cam, grass, "8-port", port + new Vector3(24f, 2.4f, -30f), port + Vector3.up * 1.5f, 58f);
+        Shot(cam, grass, "8-port", port + Roads.Streets(1)[0] * 40f + Vector3.up * 1.7f, port + Vector3.up * 2.4f, 62f);
     }
 
     /// Главный экран из готовой сцены: холст переводится в режим камеры, чтобы попасть в снимок
@@ -167,13 +167,14 @@ public static class PreviewShots
         cam.fieldOfView = fov;
         var hdr = new RenderTexture(W, H, 24, RenderTextureFormat.DefaultHDR) { antiAliasing = 4 };
         var ldr = new RenderTexture(W, H, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        if (grass != null) grass.Draw(from, cam);
+        GameObject turf = grass != null ? grass.Spawn(from) : null;
         cam.targetTexture = hdr;
         cam.Render();
         cam.targetTexture = null;
         var resolved = new RenderTexture(W, H, 0, RenderTextureFormat.DefaultHDR);
         Graphics.Blit(hdr, resolved);
-        Graphics.Blit(resolved, ldr, new Material(Resources.Load<Shader>("Shaders/ReproGrade")));
+        if (turf != null) Object.DestroyImmediate(turf);
+        Grade.Blit(resolved, ldr, Grade.Create(), true);
 
         Print(ldr, name);
         Object.DestroyImmediate(hdr);
@@ -189,7 +190,7 @@ public static class PreviewShots
         tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         tex.Apply();
         RenderTexture.active = null;
-        string b64 = System.Convert.ToBase64String(ImageConversion.EncodeToJPG(tex, 78));
+        string b64 = System.Convert.ToBase64String(ImageConversion.EncodeToJPG(tex, 86));
         const int part = 6000;
         int n = (b64.Length + part - 1) / part;
         for (int i = 0; i < n; i++)

@@ -19,7 +19,7 @@ Shader "Repro/Foliage"
         #pragma surface surf Leaf vertex:vert addshadow noforwardadd nolightmap nodynlightmap nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma target 3.0
         sampler2D _MainTex;
-        fixed4 _Color;
+        half4 _Color;
         half _Cutoff, _Wind;
         float _FadeStart, _FadeEnd;
         struct Input { float2 uv_MainTex; fixed4 color : COLOR; };
@@ -43,9 +43,9 @@ Shader "Repro/Foliage"
         {
             half nl = dot(s.Normal, lightDir);
             half wrap = saturate(nl * 0.6 + 0.4);
-            half through = pow(saturate(dot(viewDir, -lightDir)), 3) * 0.75 + saturate(-nl) * 0.25;
+            half through = pow(saturate(dot(viewDir, -lightDir)), 3) * 0.40 + saturate(-nl) * 0.16;
             half4 c;
-            c.rgb = s.Albedo * _LightColor0.rgb * atten * (wrap * 0.85 + through * half3(1.0, 1.05, 0.45));
+            c.rgb = s.Albedo * _LightColor0.rgb * atten * (wrap * 0.85 + through * half3(0.95, 1.0, 0.50));
             c.a = s.Alpha;
             return c;
         }

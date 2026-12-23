@@ -31,8 +31,10 @@ public class IslandBuilder : MonoBehaviour
         PoiCenters.Clear();
         taken.Clear();
         WorldArt.Built.Clear();
+        Roads.Clear();
         CreateGround();
         CreatePois();
+        AddPoles();
         ScatterObstacles();
         AddCover();
         AddNature();
@@ -40,6 +42,7 @@ public class IslandBuilder : MonoBehaviour
         CollectSpawns();
         WorldArt.Ground(transform, size, PoiCenters, 11);
         AddBorders();
+        VillageArt.ForestRing(transform, size * 0.5f, seed);
         GrassField grass = gameObject.AddComponent<GrassField>();
         grass.Half = size * 0.5f - 4f;
         grass.Bare = PoiCenters;
@@ -71,27 +74,128 @@ public class IslandBuilder : MonoBehaviour
             }
             centers.Add(c);
             PoiCenters.Add(c);
+        }
+        Roads.Build(PoiCenters, size, art);
 
+        for (int i = 0; i < PoiNames.Length; i++)
+        {
             var poi = new GameObject(PoiNames[i]).transform;
             poi.SetParent(transform, false);
-            poi.localPosition = c;
-
-            if (PoiNames[i] == "Лес") PlaceTrees(poi, 30);
-            else PlaceHouses(poi, Random.Range(3, 7));
+            poi.localPosition = PoiCenters[i];
+            if (PoiNames[i] == "Лес") PlaceTrees(poi, 46);
+            else PlaceHouses(poi, i);
         }
     }
 
-    private void PlaceHouses(Transform poi, int count)
+    private static bool Industrial(int poi) => PoiNames[poi] == "Порт" || PoiNames[poi] == "Завод" || PoiNames[poi] == "Карьер";
+
+    /// Дома стоят по обе стороны улицы, дверью к дороге; между ними заборы, на выезде — блокпост
+    private void PlaceHouses(Transform poi, int index)
     {
-        for (int h = 0; h < count; h++)
+        Vector3 c = PoiCenters[index];
+        bool plant = Industrial(index);
+        int limit = plant ? 7 : 11;
+        foreach (Vector3 dir in Roads.Streets(index))
         {
-            Vector2 o = Random.insideUnitCircle * 25f;
-            float w = Random.Range(4f, 8f);
-            float height = Random.Range(3f, 7f);
-            float d = Random.Range(4f, 8f);
-            Solid(poi, "Дом", new Vector3(o.x, height * 0.5f, o.y), Quaternion.identity, new Vector3(w, height, d));
-            WorldArt.House(poi, new Vector3(o.x, 0f, o.y), new Vector3(w, height, d), art);
-            Take(poi.localPosition + new Vector3(o.x, 0f, o.y), Mathf.Max(w, d) * 0.72f);
+            Vector3 side = Vector3.Cross(Vector3.up, dir);
+            float step = plant ? 20f : 14.5f;
+            for (float s = plant ? 15f : 11f; s < 62f; s += step)
+            {
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    float w = plant ? Rnd(12f, 16f) : Rnd(7.6f, 11f), d = plant ? Rnd(9f, 12f) : Rnd(6.6f, 8.8f);
+                    float h = plant ? Rnd(5f, 6.4f) : art.NextDouble() < 0.45 ? Rnd(5.7f, 6.3f) : Rnd(3.1f, 3.5f);
+                    float tilt = Rnd(-3f, 3f);
+                    if (limit <= 0 || art.NextDouble() > 0.9) continue;
+                    Vector3 p = c + dir * (s + Rnd(-1f, 1f)) + side * k * (4.9f + d * 0.5f + Rnd(0.6f, 2.4f));
+                    Quaternion q = Quaternion.LookRotation(side * k) * Quaternion.Euler(0f, tilt, 0f);
+                    float r = Mathf.Sqrt(w * w + d * d) * 0.5f;
+                    if (!FreeSpot(p, r * 0.94f) || OnRoad(p, q, w, d)) continue;
+                    limit--;
+                    var box = new Vector3(w, h, d);
+                    Solid(transform, "Дом", p + Vector3.up * h * 0.5f, q, box);
+                    WorldArt.House(transform, p, q, box, art, plant);
+                    Take(p, r * 0.94f);
+
+                    if (plant)
+                    {
+                        PlaceBarrels(p + q * new Vector3(w * 0.5f - 0.6f, 0f, -d * 0.5f - 0.7f), art.Next(1, 4));
+                        continue;
+                    }
+                    // Палисадник: забор вдоль улицы до соседнего дома
+                    float len = step - w - 1.1f;
+                    Vector3 f = c + dir * (s + step * 0.5f) + side * k * 5.6f;
+                    if (len > 2.2f && art.NextDouble() < 0.8 && Roads.At(f.x, f.z) < 0.15f)
+                    {
+                        Quaternion fq = Quaternion.LookRotation(side * k);
+                        Solid(transform, "Забор", f + Vector3.up * 0.66f, fq, new Vector3(len, 1.32f, 0.16f));
+                        VillageArt.Fence(transform, f, fq, len, art);
+                    }
+                }
+            }
+            // Блокпост: мешки с двух сторон дороги, проезд посередине
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Vector3 p = c + dir * (63f + k * 1.6f) + side * k * 2.5f;
+                if (!FreeSpot(p, 1.2f)) continue;
+                PlaceBags(p, 90f - Quaternion.LookRotation(dir).eulerAngles.y);
+                Take(p, 1.4f);
+            }
+        }
+    }
+
+    private void PlaceBarrels(Vector3 at, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 p = at + new Vector3(Rnd(-0.1f, 0.1f) + i * 0.63f, 0f, Rnd(-0.12f, 0.12f));
+            if (!FreeSpot(p, 0.1f)) continue;
+            Solid(transform, "Бочка", p + Vector3.up * 0.44f, Quaternion.identity, new Vector3(0.54f, 0.88f, 0.54f));
+            VillageArt.Barrel(transform, p, Rnd(0f, 360f), art.Next(3));
+        }
+    }
+
+    private static bool OnRoad(Vector3 p, Quaternion q, float w, float d)
+    {
+        for (int x = -2; x <= 2; x++)
+        {
+            for (int z = -2; z <= 2; z++)
+            {
+                Vector3 c = p + q * new Vector3(x * (w * 0.25f + 0.2f), 0f, z * (d * 0.25f + 0.2f));
+                if (Roads.At(c.x, c.z) > 0.12f) return true;
+            }
+        }
+        return false;
+    }
+
+    /// Столбы с проводами вдоль дорог
+    private void AddPoles()
+    {
+        foreach (List<Vector3> line in Roads.Lines)
+        {
+            var tops = new List<Vector3>();
+            for (int i = 4; i + 1 < line.Count; i += 11)
+            {
+                Vector3 dir = (line[i + 1] - line[i]).normalized, side = Vector3.Cross(Vector3.up, dir);
+                Vector3 p = line[i] + side * 4.75f;
+                if (!FreeSpot(p, 0.35f)) p = line[i] - side * 4.75f;
+                if (FreeSpot(p, 0.35f) && Roads.At(p.x, p.z) < 0.3f) tops.Add(p);
+            }
+            for (int i = 0; i < tops.Count; i++)
+            {
+                Vector3 d = i + 1 < tops.Count ? tops[i + 1] - tops[i] : tops[i] - tops[Mathf.Max(0, i - 1)];
+                if (d.sqrMagnitude < 1f) d = Vector3.forward;
+                Quaternion q = Quaternion.LookRotation(d);
+                bool wire = i + 1 < tops.Count && d.magnitude < 48f;
+                var go = new GameObject("Столб");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = tops[i] + Vector3.up * 3.9f;
+                CapsuleCollider col = go.AddComponent<CapsuleCollider>();
+                col.radius = 0.16f;
+                col.height = 7.8f;
+                VillageArt.Pole(transform, tops[i], q, wire ? Quaternion.Inverse(q) * d : (Vector3?)null);
+                Take(tops[i], 0.6f);
+            }
         }
     }
 
@@ -100,7 +204,8 @@ public class IslandBuilder : MonoBehaviour
         for (int t = 0; t < count; t++)
         {
             Vector2 o = Random.insideUnitCircle * 60f;
-            PlantTree(poi, new Vector3(o.x, 0f, o.y));
+            Vector3 w = poi.localPosition + new Vector3(o.x, 0f, o.y);
+            if (Free(w, 1.4f)) PlantTree(poi, new Vector3(o.x, 0f, o.y));
         }
     }
 
@@ -125,8 +230,21 @@ public class IslandBuilder : MonoBehaviour
             float h = Random.Range(1f, 2f);
             var box = new Vector3(w, h, w * Random.Range(0.8f, 1.5f));
             if (!Free(p, box.magnitude * 0.6f)) continue;
-            Solid(transform, "Укрытие", new Vector3(p.x, h * 0.5f, p.z), Quaternion.identity, box);
-            WorldArt.Cover(transform, p, box, art);
+            // В поле укрываются за валунами и старыми позициями из мешков, а не за одинокими кубами
+            if (i % 5 < 3)
+            {
+                Solid(transform, "Валун", new Vector3(p.x, h * 0.42f, p.z), Quaternion.identity, new Vector3(box.x, h * 0.86f, box.z));
+                WorldArt.Boulder(transform, p, Quaternion.identity, new Vector3(box.x * 1.2f, h, box.z * 1.2f), art.Next(3));
+            }
+            else
+            {
+                box.y = 1.12f;
+                box.x = Mathf.Max(box.x, 1.9f);
+                box.z = 0.85f;
+                Quaternion q = Quaternion.Euler(0f, Rnd(0f, 360f), 0f);
+                Solid(transform, "Укрытие", new Vector3(p.x, 0.56f, p.z), q, box);
+                WorldArt.Cover(transform, p, box, art, 0).transform.localRotation = q;
+            }
             Take(p, box.magnitude * 0.6f);
         }
     }
@@ -137,7 +255,10 @@ public class IslandBuilder : MonoBehaviour
 
     private void Take(Vector3 p, float r) => taken.Add(new Vector4(p.x, p.z, r, 0f));
 
-    private bool Free(Vector3 p, float r)
+    /// Место свободно и не на дороге
+    private bool Free(Vector3 p, float r) => Roads.At(p.x, p.z) < 0.12f && FreeSpot(p, r);
+
+    private bool FreeSpot(Vector3 p, float r)
     {
         foreach (Vector4 t in taken)
         {
@@ -153,14 +274,18 @@ public class IslandBuilder : MonoBehaviour
         for (int i = 0; i < PoiCenters.Count; i++)
         {
             Vector3 c = PoiCenters[i];
-            bool industrial = PoiNames[i] == "Порт" || PoiNames[i] == "Завод" || PoiNames[i] == "Карьер";
+            bool industrial = Industrial(i);
             if (PoiNames[i] != "Лес")
             {
-                for (int k = 0; k < (industrial ? 9 : 2); k++) TryPlace(c, 8f, 40f, 3.6f, PlaceContainer);
-                for (int k = 0; k < 7; k++) TryPlace(c, 18f, 42f, 3.2f, PlaceWall);
+                for (int k = 0; k < (industrial ? 10 : 1); k++) TryPlace(c, 10f, 52f, 3.6f, PlaceContainer);
+                for (int k = 0; k < (industrial ? 8 : 3); k++) TryPlace(c, 18f, 56f, 3.2f, PlaceWall);
             }
-            for (int k = 0; k < 9; k++) TryPlace(c, 5f, 38f, 1.6f, PlaceBags);
-            for (int k = 0; k < 8; k++) TryPlace(c, 5f, 38f, 1.3f, PlaceCrate);
+            for (int k = 0; k < 8; k++) TryPlace(c, 7f, 50f, 1.6f, PlaceBags);
+            for (int k = 0; k < 10; k++) TryPlace(c, 7f, 48f, 1.3f, PlaceCrate);
+            // Сады и дворы: деревья и кусты между домами
+            if (industrial) continue;
+            for (int k = 0; k < 16; k++) TryPlace(c, 14f, 66f, 2.4f, (p, _) => PlantTree(transform, p));
+            for (int k = 0; k < 14; k++) TryPlace(c, 8f, 60f, 1f, (p, a) => WorldArt.Bush(transform, p, a, Rnd(0.8f, 1.3f)));
         }
     }
 
@@ -210,7 +335,7 @@ public class IslandBuilder : MonoBehaviour
         var box = new Vector3(s, s, s);
         Quaternion q = Quaternion.Euler(0f, angle, 0f);
         Solid(transform, "Ящик", p + Vector3.up * s * 0.5f, q, box);
-        GameObject g = WorldArt.Cover(transform, p, box, art);
+        GameObject g = WorldArt.Cover(transform, p, box, art, 1);
         g.transform.localRotation = q;
     }
 
@@ -218,10 +343,10 @@ public class IslandBuilder : MonoBehaviour
     private void AddNature()
     {
         float r = Radius * 0.93f;
-        for (int grove = 0; grove < 26; grove++)
+        for (int grove = 0; grove < 30; grove++)
         {
             var c = new Vector3(Rnd(-r, r), 0f, Rnd(-r, r));
-            int n = art.Next(5, 12);
+            int n = art.Next(7, 14);
             for (int i = 0; i < n; i++)
             {
                 Vector3 p = c + new Vector3(Rnd(-17f, 17f), 0f, Rnd(-17f, 17f));

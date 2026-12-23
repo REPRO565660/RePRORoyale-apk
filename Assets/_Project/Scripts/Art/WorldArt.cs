@@ -50,6 +50,59 @@ public class MeshKit
         if (bottom) Quad(m, p + new Vector3(-h.x, -h.y, h.z), x, -z, tile, shade * 0.6f);
     }
 
+    /// Труба или конус от a до b с гладкими боками
+    public void Tube(Material m, Vector3 a, Vector3 b, float ra, float rb, int sides, float tile, float shade, bool caps = false)
+    {
+        Vector3 d = (b - a).normalized;
+        Vector3 x = Vector3.Cross(d, Mathf.Abs(d.y) > 0.9f ? Vector3.right : Vector3.up).normalized, z = Vector3.Cross(x, d);
+        float len = Vector3.Distance(a, b), round = 2f * Mathf.PI * Mathf.Max(ra, rb);
+        int b0 = v.Count;
+        byte q = (byte)Mathf.Clamp(shade * 200f, 0f, 255f);
+        for (int i = 0; i <= sides; i++)
+        {
+            float f = i / (float)sides, ang = f * Mathf.PI * 2f;
+            Vector3 o = x * Mathf.Cos(ang) + z * Mathf.Sin(ang), tn = -x * Mathf.Sin(ang) + z * Mathf.Cos(ang);
+            for (int e = 0; e < 2; e++)
+            {
+                v.Add(e == 0 ? a + o * ra : b + o * rb);
+                n.Add(o);
+                t.Add(new Vector4(tn.x, tn.y, tn.z, 1f));
+                uv.Add(new Vector2(f * round, e * len) / tile);
+                c.Add(new Color32(q, q, q, 0));
+            }
+        }
+        List<int> l = Tris(m);
+        for (int i = 0; i < sides; i++)
+        {
+            int k = b0 + i * 2;
+            Vector3 face = Vector3.Cross(v[k + 1] - v[k], v[k + 2] - v[k]);
+            bool ok = Vector3.Dot(face, n[k]) > 0f;
+            l.Add(k); l.Add(ok ? k + 1 : k + 2); l.Add(ok ? k + 2 : k + 1);
+            l.Add(k + 2); l.Add(ok ? k + 1 : k + 3); l.Add(ok ? k + 3 : k + 1);
+        }
+        if (!caps) return;
+        Disc(m, b, rb, sides, tile, shade);
+    }
+
+    /// Круглая крышка, смотрит вверх
+    public void Disc(Material m, Vector3 p, float r, int sides, float tile, float shade)
+    {
+        int b0 = v.Count;
+        byte q = (byte)Mathf.Clamp(shade * 200f, 0f, 255f);
+        for (int i = 0; i < sides; i++)
+        {
+            float ang = i / (float)sides * Mathf.PI * 2f;
+            var o = new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
+            v.Add(p + o);
+            n.Add(Vector3.up);
+            t.Add(new Vector4(1f, 0f, 0f, -1f));
+            uv.Add(new Vector2(o.x, o.z) / tile);
+            c.Add(new Color32(q, q, q, 0));
+        }
+        List<int> l = Tris(m);
+        for (int i = 1; i + 1 < sides; i++) { l.Add(b0); l.Add(b0 + i + 1); l.Add(b0 + i); }
+    }
+
     /// Треугольник фронтона
     public void Tri(Material m, Vector3 a, Vector3 b, Vector3 top, float tile, float shade)
     {
@@ -148,9 +201,9 @@ public static class WorldArt
         Vector3 dir = SunDir.normalized;
         sun.transform.rotation = Quaternion.LookRotation(-dir);
         sun.color = new Color(1f, 0.86f, 0.66f);
-        sun.intensity = 1.75f;
+        sun.intensity = 1.85f;
         sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = 0.86f;
+        sun.shadowStrength = 0.80f;
         sun.shadowBias = 0.06f;
         sun.shadowNormalBias = 0.35f;
 
@@ -159,14 +212,14 @@ public static class WorldArt
         if (Application.isPlaying) RenderSettings.skybox = sky;
         RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.50f, 0.58f, 0.70f);
-        RenderSettings.ambientEquatorColor = new Color(0.50f, 0.46f, 0.42f);
-        RenderSettings.ambientGroundColor = new Color(0.24f, 0.21f, 0.16f);
+        RenderSettings.ambientSkyColor = new Color(0.72f, 0.80f, 0.92f);
+        RenderSettings.ambientEquatorColor = new Color(0.68f, 0.66f, 0.64f);
+        RenderSettings.ambientGroundColor = new Color(0.46f, 0.42f, 0.35f);
         RenderSettings.reflectionIntensity = 0.55f;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.0033f;
-        RenderSettings.fogColor = new Color(0.66f, 0.60f, 0.52f);
+        RenderSettings.fogDensity = 0.0020f;
+        RenderSettings.fogColor = new Color(0.70f, 0.71f, 0.72f);
     }
 
     public static Material SkyMaterial()
@@ -177,6 +230,16 @@ public static class WorldArt
     }
 
     // ---- Земля ----
+
+    /// Высота холмов и гор за границей острова; внутри острова ровно
+    public static float Relief(float x, float z, float half, int seed)
+    {
+        float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - half - 6f;
+        if (edge <= 0f) return 0f;
+        float k = Mathf.SmoothStep(0f, 1f, edge / 330f);
+        float ridge = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.0052f + seed, z * 0.0052f) * 2f - 1f);
+        return k * (30f + 135f * ridge * ridge + 26f * Mathf.PerlinNoise(x * 0.021f, z * 0.021f + seed));
+    }
 
     public static void Ground(Transform parent, float size, List<Vector3> pois, int seed)
     {
@@ -189,15 +252,7 @@ public static class WorldArt
             for (int x = 0; x <= cells; x++)
             {
                 float px = Mathf.Lerp(-reach, reach, x / (float)cells), pz = Mathf.Lerp(-reach, reach, z / (float)cells);
-                float edge = Mathf.Max(Mathf.Abs(px), Mathf.Abs(pz)) - half - 6f;
-                float h = 0f, rock = 0f;
-                if (edge > 0f)
-                {
-                    float k = Mathf.SmoothStep(0f, 1f, edge / 330f);
-                    float ridge = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.0052f + seed, pz * 0.0052f) * 2f - 1f);
-                    h = k * (30f + 135f * ridge * ridge + 26f * Mathf.PerlinNoise(px * 0.021f, pz * 0.021f + seed));
-                    rock = Mathf.Clamp01((h - 45f) / 60f) * 0.9f;
-                }
+                float h = Relief(px, pz, half, seed), rock = Mathf.Clamp01((h - 45f) / 60f) * 0.9f;
                 float dirt = 0f;
                 foreach (Vector3 p in pois)
                     dirt = Mathf.Max(dirt, 1f - Mathf.InverseLerp(14f, 46f, Vector2.Distance(new Vector2(px, pz), new Vector2(p.x, p.z))));
@@ -230,6 +285,8 @@ public static class WorldArt
         mat.SetTexture("_Dirt", ArtLib.Tex("dirt_d"));
         mat.SetTexture("_DirtN", ArtLib.Tex("dirt_n"));
         mat.SetTexture("_Rock", ArtLib.Tex("rock_d"));
+        if (Roads.Map != null) mat.SetTexture("_Road", Roads.Map);
+        mat.SetFloat("_Size", size);
         var go = new GameObject("Земля: вид");
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = m;
@@ -241,21 +298,22 @@ public static class WorldArt
     // ---- Дома ----
 
     /// Дом под коробку столкновений: size — её размеры, центр основания в начале координат
-    public static GameObject House(Transform parent, Vector3 basePos, Vector3 size, System.Random rnd)
+    /// Дверь смотрит на -Z. industrial — цех или склад: металл и кирпич, большие ворота
+    public static GameObject House(Transform parent, Vector3 basePos, Quaternion rot, Vector3 size, System.Random rnd, bool industrial)
     {
         var k = new MeshKit();
         float w = size.x, h = size.y, d = size.z;
         bool brick = rnd.NextDouble() < 0.4;
-        Material wall = brick ? Brick : Plaster(rnd.Next(4));
+        Material wall = brick ? Brick : industrial ? Metal(rnd.Next(4)) : Plaster(rnd.Next(4));
         Material trim = brick ? Concrete : Dark;
         float hw = w * 0.5f, hd = d * 0.5f;
-        bool gable = h < 5.6f || rnd.NextDouble() < 0.5;
+        bool gable = industrial ? rnd.NextDouble() < 0.5 : h < 5.2f || rnd.NextDouble() < 0.75;
         float wallTop = gable ? h : h;
 
         k.Box(Concrete, new Vector3(0f, 0.20f, 0f), new Vector3(w + 0.16f, 0.40f, d + 0.16f), 2f, 0.85f);
-        int floors = h > 5.2f ? 2 : 1;
+        int floors = !industrial && h > 5.2f ? 2 : 1;
         float fh = wallTop / floors;
-        int doorSide = rnd.Next(4);
+        const int doorSide = 0;
 
         for (int s = 0; s < 4; s++)
         {
@@ -267,13 +325,18 @@ public static class WorldArt
             k.Quad(wall, o, r * len, Vector3.up * wallTop * 0.35f, 2.6f, 0.62f, 1f, new Vector2(s * 0.37f, 0f));
             k.Quad(wall, o + Vector3.up * wallTop * 0.35f, r * len, Vector3.up * wallTop * 0.65f, 2.6f, 1f, 0.92f, new Vector2(s * 0.37f, wallTop * 0.35f / 2.6f));
 
-            int bays = Mathf.Max(1, Mathf.FloorToInt((len - 0.8f) / 2.1f));
-            int doorBay = s == doorSide ? rnd.Next(bays) : -1;
+            int bays = Mathf.Max(1, Mathf.FloorToInt((len - 0.8f) / (industrial ? 3.6f : 2.3f)));
+            int doorBay = s == doorSide ? bays / 2 : -1;
             for (int f = 0; f < floors; f++)
             {
                 for (int b = 0; b < bays; b++)
                 {
                     Vector3 mid = o + r * (len * (b + 0.5f) / bays);
+                    if (industrial && b == doorBay)
+                    {
+                        Opening(k, Metal(2), Dark, mid, r, outN, 3.0f, Mathf.Min(3.3f, h - 1f), false);
+                        continue;
+                    }
                     if (f == 0 && b == doorBay)
                     {
                         Opening(k, Door, trim, mid + Vector3.up * 0.12f, r, outN, 1.05f, 2.15f, false);
@@ -302,7 +365,7 @@ public static class WorldArt
             k.Box(Roof(1), new Vector3(w * 0.18f, h + 0.52f, d * 0.12f), new Vector3(1.1f, 0.8f, 0.9f), 1.4f, 0.8f);
             k.Box(Roof(1), new Vector3(-w * 0.22f, h + 0.72f, -d * 0.18f), new Vector3(0.32f, 1.2f, 0.32f), 1.4f, 0.7f);
         }
-        return k.Build("Дом: вид", parent, basePos, Quaternion.identity);
+        return k.Build("Дом: вид", parent, basePos, rot);
     }
 
     private static Vector3 Abs(Vector3 a) => new Vector3(Mathf.Abs(a.x), Mathf.Abs(a.y), Mathf.Abs(a.z));
@@ -363,9 +426,9 @@ public static class WorldArt
     // ---- Укрытия ----
 
     /// Ящик или бетонный блок под коробку столкновений
-    public static GameObject Cover(Transform parent, Vector3 basePos, Vector3 size, System.Random rnd)
+    public static GameObject Cover(Transform parent, Vector3 basePos, Vector3 size, System.Random rnd, int kind = -1)
     {
-        int kind = rnd.Next(3);
+        if (kind < 0) kind = rnd.Next(3);
         if (kind == 0)
         {
             GameObject bags = Prop("sandbags", Canvas, parent, basePos, Quaternion.identity, size);

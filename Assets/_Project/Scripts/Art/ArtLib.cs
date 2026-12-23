@@ -278,6 +278,8 @@ public static class ArtLib
         m = new Material(Resources.Load<Shader>("Shaders/ReproFoliage")) { name = tex, enableInstancing = true };
         m.SetTexture("_MainTex", Tex(tex));
         m.SetFloat("_Wind", wind);
+        // Цвет листвы подогнан под землю и свет, иначе зелень кислотная
+        m.SetColor("_Color", tex == "blades_d" ? new Color(0.80f, 0.79f, 0.82f) : tex == "leaf_d" ? new Color(0.76f, 0.74f, 0.88f) : new Color(1.05f, 1.02f, 1.05f));
         materials[tex] = m;
         return m;
     }
@@ -294,7 +296,12 @@ public static class ArtLib
         return m;
     }
 
-    public static Material Soldier(string theme) => Lit("soldier_" + theme, "soldier_" + theme, "soldier_n", Color.white, 0.85f, 0f, true);
+    /// Ткань на снимках темнее настоящей: множитель поднимает её до яркости живой формы
+    public static Material Soldier(string theme)
+    {
+        float k = theme == "black" ? 1.62f : theme == "green" ? 1.36f : 1.20f;
+        return Lit("soldier_" + theme, "soldier_" + theme, "soldier_n", new Color(k, k, k), 0.80f, 0f, true);
+    }
     public static Material Weapons() => Lit("weapons", "weapons_d", null, Color.white, 1f, 0.75f, true);
 
     // ---- Звуки ----

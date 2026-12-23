@@ -5,10 +5,10 @@ using UnityEngine.Rendering;
 /// Трава вокруг камеры: одинаковые пучки рисуются пачками (GPU instancing), без объектов в сцене.
 public class GrassField : MonoBehaviour
 {
-    private const float Cell = 1.05f;
+    private const float Cell = 0.82f;
     private const int Batch = 500;
 
-    public static float Radius = 34f;
+    public static float Radius = 30f;
     public float Half = 495f;
     public List<Vector3> Bare;          // точки интереса: там утоптано
 
@@ -45,6 +45,31 @@ public class GrassField : MonoBehaviour
             if (counts[i] > 0) Graphics.DrawMeshInstanced(mesh, 0, mat, batches[i], counts[i], null, ShadowCastingMode.Off, true, 0, only);
     }
 
+    /// Для снимков в редакторе: пачки там копятся между кадрами, поэтому трава ставится объектами
+    public GameObject Spawn(Vector3 eye)
+    {
+        if (mesh == null) Start();
+        mat.SetFloat("_FadeStart", Radius * 0.72f);
+        mat.SetFloat("_FadeEnd", Radius);
+        Rebuild(new Vector2Int(Mathf.RoundToInt(eye.x / (Cell * 4f)), Mathf.RoundToInt(eye.z / (Cell * 4f))));
+        var root = new GameObject("Трава");
+        for (int b = 0; b < batches.Count; b++)
+        {
+            if (counts[b] == 0) continue;
+            var parts = new CombineInstance[counts[b]];
+            for (int i = 0; i < parts.Length; i++) parts[i] = new CombineInstance { mesh = mesh, transform = batches[b][i] };
+            var all = new Mesh();
+            all.CombineMeshes(parts, true, true);
+            var go = new GameObject("Трава");
+            go.transform.SetParent(root.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = all;
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+        return root;
+    }
+
     private void Rebuild(Vector2Int c)
     {
         last = c;
@@ -68,10 +93,11 @@ public class GrassField : MonoBehaviour
                 if (Bare != null)
                     foreach (Vector3 p in Bare)
                         if ((px - p.x) * (px - p.x) + (pz - p.z) * (pz - p.z) < (18f + r3 * 26f) * (18f + r3 * 26f)) { skip = true; break; }
-                if (skip) continue;
+                if (skip || Roads.At(px, pz) > 0.22f) continue;
 
                 while (b >= batches.Count) { batches.Add(new Matrix4x4[Batch]); counts.Add(0); }
-                float s = 0.75f + r3 * 0.75f;
+                // Крупные пятна: где-то трава по колено, где-то низкая
+                float s = (0.62f + r3 * 0.55f) * (0.75f + 0.7f * Mathf.PerlinNoise(px * 0.06f + 31f, pz * 0.06f + 5f));
                 batches[b][counts[b]++] = Matrix4x4.TRS(new Vector3(px, -0.03f, pz), Quaternion.Euler(0f, r2 * 360f, 0f), new Vector3(s, s * (0.7f + r0 * 0.6f), s));
                 if (counts[b] >= Batch) b++;
             }

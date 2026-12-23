@@ -17,6 +17,7 @@ public class Cinematics : MonoBehaviour
     private bool skip;
 
     public bool GradeEnabled = true;
+    public bool Bloom = true;
 
     private void Awake()
     {
@@ -25,8 +26,7 @@ public class Cinematics : MonoBehaviour
         cam = GetComponent<Camera>();
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = 1100f;
-        Shader s = Resources.Load<Shader>("Shaders/ReproGrade");
-        if (s != null && s.isSupported) grade = new Material(s);
+        grade = Grade.Create();
         Health.AnyDamage += OnDamage;
         GraphicsTuning.Apply(cam);
     }
@@ -64,7 +64,7 @@ public class Cinematics : MonoBehaviour
 
     private void OnRenderImage(RenderTexture src, RenderTexture dst)
     {
-        if (grade != null && GradeEnabled) Graphics.Blit(src, dst, grade);
+        if (grade != null && GradeEnabled) Grade.Blit(src, dst, grade, Bloom);
         else Graphics.Blit(src, dst);
     }
 
@@ -192,9 +192,9 @@ public class GraphicsTuning : MonoBehaviour
         QualitySettings.anisotropicFiltering = level > 0 ? AnisotropicFiltering.Enable : AnisotropicFiltering.Disable;
         QualitySettings.lodBias = level == 2 ? 1.5f : level == 1 ? 1.1f : 0.8f;
         QualitySettings.pixelLightCount = 1;
-        GrassField.Radius = level == 2 ? 36f : level == 1 ? 24f : 14f;
+        GrassField.Radius = level == 2 ? 30f : level == 1 ? 21f : 13f;
         Cinematics c = GetComponent<Cinematics>();
-        if (c != null) c.GradeEnabled = true;
+        if (c != null) c.Bloom = level > 0;
     }
 
     private void Update()
