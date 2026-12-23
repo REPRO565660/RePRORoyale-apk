@@ -66,6 +66,39 @@ public static class ReproBuild
         }
     }
 
+    /// Проверочная сборка для Linux: её запускает GitHub Actions в рабочих ветках (Scripts/Core/Probe.cs)
+    public static void BuildProbe()
+    {
+        try
+        {
+            EnsureTmpEssentials();
+            ConfigureGraphics();
+            CreateScenes();
+            string path = Path.Combine(ProjectRoot(), "build/Probe/RePRO.x86_64");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64);
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1120;
+            PlayerSettings.defaultScreenHeight = 504;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore });
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { MenuScene, LobbyScene, MatchScene },
+                locationPathName = path,
+                target = BuildTarget.StandaloneLinux64,
+                options = BuildOptions.Development,
+            });
+            if (report.summary.result != BuildResult.Succeeded) Fail("Проверочная сборка не удалась");
+            else Debug.Log("Проверочная сборка готова");
+        }
+        catch (System.Exception e)
+        {
+            Fail("Проверочная сборка прервана исключением: " + e);
+        }
+    }
+
     [MenuItem("RePRO/Собрать APK")]
     public static void BuildApkFromMenu()
     {
@@ -250,20 +283,20 @@ public static class ReproBuild
         Hud hud = canvas.gameObject.AddComponent<Hud>();
         InventoryPanel inventory = canvas.gameObject.AddComponent<InventoryPanel>();
 
-        TMP_Text hp = AddText(MakeRect(root, "Здоровье", new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(430f, 44f)),
-            "100", 34f, TextAlignmentOptions.Left);
-        TMP_Text alive = AddText(MakeRect(root, "Живые", new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1000f, 50f)),
-            "", 30f, TextAlignmentOptions.Center);
-        TMP_Text zoneText = AddText(MakeRect(root, "Зона: таймер", new Vector2(1f, 1f), new Vector2(-320f, -40f), new Vector2(560f, 50f)),
-            "", 26f, TextAlignmentOptions.Right);
-        TMP_Text ammo = AddText(MakeRect(root, "Патроны", new Vector2(0.5f, 0f), new Vector2(400f, 84f), new Vector2(330f, 110f)),
-            "", 32f, TextAlignmentOptions.Left);
-        TMP_Text prompt = AddText(MakeRect(root, "Подсказка", new Vector2(0.5f, 0f), new Vector2(0f, 250f), new Vector2(1000f, 60f)),
-            "", 32f, TextAlignmentOptions.Center);
-
-        // Все кнопки в одной группе: на время заставки она скрывается целиком
+        // Надписи и кнопки в одной группе: на время заставки она скрывается целиком
         RectTransform pad = MakeFill(root, "Управление");
         pad.gameObject.AddComponent<CanvasGroup>();
+
+        TMP_Text hp = AddText(MakeRect(pad, "Здоровье", new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(430f, 44f)),
+            "100", 34f, TextAlignmentOptions.Left);
+        TMP_Text alive = AddText(MakeRect(pad, "Живые", new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1000f, 50f)),
+            "", 30f, TextAlignmentOptions.Center);
+        TMP_Text zoneText = AddText(MakeRect(pad, "Зона: таймер", new Vector2(1f, 1f), new Vector2(-320f, -40f), new Vector2(560f, 50f)),
+            "", 26f, TextAlignmentOptions.Right);
+        TMP_Text ammo = AddText(MakeRect(pad, "Патроны", new Vector2(0.5f, 0f), new Vector2(400f, 84f), new Vector2(330f, 110f)),
+            "", 32f, TextAlignmentOptions.Left);
+        TMP_Text prompt = AddText(MakeRect(pad, "Подсказка", new Vector2(0.5f, 0f), new Vector2(0f, 250f), new Vector2(1000f, 60f)),
+            "", 32f, TextAlignmentOptions.Center);
 
         // Огонь держат пальцем (HoldRelay), остальные кнопки — по нажатию. Второй «Огонь» — под левый палец.
         var br = new Vector2(1f, 0f);

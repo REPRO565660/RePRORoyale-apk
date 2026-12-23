@@ -1,0 +1,137 @@
+#if UNITY_STANDALONE
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+/// Самопроверка игры на сборочной машине (в APK не входит): запускает настоящий матч, управляет бойцом
+/// и сохраняет кадры. Запуск: игра -probe папка
+public class Probe : MonoBehaviour
+{
+    private string folder;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        string[] a = System.Environment.GetCommandLineArgs();
+        int i = System.Array.IndexOf(a, "-probe");
+        if (i < 0 || i + 1 >= a.Length) return;
+        Probe p = new GameObject("Проверка").AddComponent<Probe>();
+        p.folder = a[i + 1];
+        DontDestroyOnLoad(p.gameObject);
+    }
+
+    private IEnumerator Start()
+    {
+        Directory.CreateDirectory(folder);
+        yield return new WaitForSecondsRealtime(4f);
+        yield return Shot("a-menu");
+        SceneManager.LoadScene("Island_Map01");
+        yield return null;
+        yield return null;
+        yield return new WaitForSecondsRealtime(1.6f);
+        yield return Shot("b-intro1");
+        yield return new WaitForSecondsRealtime(3.2f);
+        yield return Shot("c-intro2");
+        while (MatchManager.Instance.Intro) yield return null;
+        Application.targetFrameRate = -1;
+        Time.captureFramerate = 15;
+
+        MatchManager m = MatchManager.Instance;
+        ThirdPersonController p = m.Player;
+        TouchInput t = TouchInput.Instance;
+        yield return Frames(12);
+        yield return Shot("d-start");
+
+        // Свой автомат и бой: трое ботов рядом
+        Inventory inv = p.GetComponent<Inventory>();
+        var rifle = new ItemInstance(ItemCatalog.Rifle, Rarity.Epic);
+        inv.Add(rifle);
+        inv.Add(new ItemInstance(ItemCatalog.AmmoRifle, Rarity.Common, 90));
+        inv.SelectWeapon(1);
+        p.Health.Heal(100f);
+        yield return Frames(15);
+        t.SimMove = new Vector2(0.2f, 1f);
+        yield return Frames(20);
+        yield return Shot("e-run");
+        t.SimMove = Vector2.zero;
+        int near = 0;
+        foreach (Health h in m.Entities)
+        {
+            if (h == p.Health || h.IsDead || near >= 3) continue;
+            Vector3 want = p.transform.position + p.transform.forward * (11f + near * 4f) + p.transform.right * (near - 1) * 4.5f;
+            if (!NavMesh.SamplePosition(want, out NavMeshHit hit, 6f, NavMesh.AllAreas)) continue;
+            h.GetComponent<NavMeshAgent>().Warp(hit.position);
+            near++;
+        }
+        yield return Frames(10);
+        for (int i = 0; i < 6; i++)
+        {
+            Aim(p, m);
+            t.SimFire = true;
+            yield return Frames(4);
+            yield return Shot("f-fight" + i);
+            p.Health.Heal(100f);
+            t.SimFire = i % 3 != 2;
+            yield return Frames(4);
+        }
+        t.SimFire = false;
+        p.ToggleAim();
+        yield return Frames(12);
+        yield return Shot("g-ads");
+        p.ToggleAim();
+        p.GetComponent<PlayerShooter>().Reload();
+        yield return Frames(14);
+        yield return Shot("h-reload");
+        t.OnViewButton();
+        t.SimMove = new Vector2(-0.3f, 1f);
+        yield return Frames(16);
+        yield return Shot("i-third");
+        t.SimMove = Vector2.zero;
+        p.ToggleCrouch();
+        yield return Frames(14);
+        yield return Shot("j-crouch");
+        Debug.Log("PROBE живых " + m.AliveCount + " из " + m.TotalPlayers + ", убийств " + m.Kills + ", рендереров " + FindObjectsOfType<Renderer>().Length);
+        p.Health.TakeDamage(9999f, BodyPart.Zone, null);
+        Time.captureFramerate = 0;
+        yield return new WaitForSecondsRealtime(2.5f);
+        yield return Shot("k-dead");
+        yield return new WaitForSecondsRealtime(2.5f);
+        yield return Shot("l-result");
+        Debug.Log("PROBE конец");
+        Application.Quit();
+    }
+
+    /// Поворачивает бойца к ближайшему живому врагу
+    private static void Aim(ThirdPersonController p, MatchManager m)
+    {
+        Health best = null;
+        float d = 60f;
+        foreach (Health h in m.Entities)
+        {
+            float k = Vector3.Distance(h.transform.position, p.transform.position);
+            if (h == p.Health || h.IsDead || k > d) continue;
+            best = h;
+            d = k;
+        }
+        if (best == null) return;
+        Vector3 to = best.transform.position - p.transform.position;
+        to.y = 0f;
+        p.transform.rotation = Quaternion.LookRotation(to);
+    }
+
+    private static IEnumerator Frames(int n)
+    {
+        for (int i = 0; i < n; i++) yield return null;
+    }
+
+    private IEnumerator Shot(string name)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
+        File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), ImageConversion.EncodeToJPG(tex, 80));
+        Destroy(tex);
+    }
+}
+#endif

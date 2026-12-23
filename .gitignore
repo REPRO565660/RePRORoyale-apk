@@ -38,3 +38,10 @@ __pycache__/
 
 # Знак для сборки: напечатать снимки игры в журнал
 .preview
+
+# Рабочие файлы генератора графики
+tools/art/out/
+tools/art/data/
+tools/art/.venv/
+tools/art/*.tgz
+__pycache__/

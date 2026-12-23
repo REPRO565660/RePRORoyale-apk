@@ -83,6 +83,31 @@ jobs:
             "$SIGNER" verify --verbose "$APK" || { echo "APK без корректной подписи, на телефон не установится"; exit 1; }
           fi
 
+      # Рабочие ветки: настоящая игра запускается на сборочной машине, кадры и ошибки идут в журнал.
+      - name: Собрать игру для проверки
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          "$RUNNER_TEMP/game-ci/game-ci" build . --targetPlatform StandaloneLinux64 --buildMethod ReproBuild.BuildProbe --allowDirtyBuild true --skipActivation true
+
+      - name: Сыграть матч и снять кадры
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+          BIN=$(find build -name "RePRO.x86_64" | head -n 1)
+          chmod +x "$BIN"
+          timeout 600 xvfb-run -a -s "-screen 0 1120x504x24 +extension GLX" "$BIN" -probe "$PWD/build/shots" -screen-width 1120 -screen-height 504 -screen-fullscreen 0 -force-glcore -logFile "$PWD/build/probe.log" || true
+          grep -nE "Exception|Error|PROBE|NullReference|  at " build/probe.log | head -n 80 || true
+          for f in build/shots/*.jpg; do
+            name=$(basename "$f" .jpg)
+            base64 -w 6000 "$f" > "$RUNNER_TEMP/b64"
+            n=$(grep -c '' "$RUNNER_TEMP/b64")
+            i=0
+            while read -r line; do echo "@@SHOT $name $i $n $line"; i=$((i+1)); done < "$RUNNER_TEMP/b64"
+          done
+
       - name: Загрузить APK
         uses: actions/upload-artifact@v4
         with:

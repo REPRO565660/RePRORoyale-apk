@@ -54,12 +54,12 @@ public class Cinematics : MonoBehaviour
         if (m != null && m.Player != null && m.Player.IsAlive)
             low = Mathf.InverseLerp(35f, 5f, m.Player.Health.CurrentHealth) * (0.45f + 0.12f * Mathf.Sin(Time.unscaledTime * 6f));
         damage = Mathf.MoveTowards(damage, 0f, Time.unscaledDeltaTime * 0.9f);
-        if (grade == null) return;
-        grade.SetFloat("_Damage", Mathf.Max(damage, low));
-        grade.SetFloat("_Grey", grey);
         foreach (Touch t in Input.touches)
             if (t.phase == TouchPhase.Began) skip = true;
         if (Input.GetMouseButtonDown(0)) skip = true;
+        if (grade == null) return;
+        grade.SetFloat("_Damage", Mathf.Max(damage, low));
+        grade.SetFloat("_Grey", grey);
     }
 
     private void OnRenderImage(RenderTexture src, RenderTexture dst)

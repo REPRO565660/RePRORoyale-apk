@@ -1,0 +1,23 @@
+from PIL import Image, ImageDraw, ImageFilter; import math, numpy as np
+D='../../Assets/_Project/Resources/Art/Ui/'; N=512; W=(255,255,255,255)
+def new(): i=Image.new('RGBA',(N,N),(255,255,255,0)); return i,ImageDraw.Draw(i)
+def save(i,n,s=128): i.resize((s,s),Image.LANCZOS).save(D+n+'.png'); G.append(n)
+G=[]; import os; os.makedirs(D,exist_ok=True)
+y,x=np.mgrid[0:N,0:N]; r=np.hypot(x-255.5,y-255.5); a=np.where(r<232,.42+.12*(r/232)**4,0)+np.clip(1-np.abs(r-236)/9,0,1)*.9; Image.fromarray((np.clip(np.stack([np.ones((N,N))]*3+[a],-1),0,1)*255).astype(np.uint8)).resize((256,256),Image.LANCZOS).save(D+'round.png')
+v=np.clip((np.hypot((x-255.5)/255.5,(y-255.5)/255.5)-.62)/.62,0,1)**1.6; Image.fromarray((np.stack([np.ones((N,N))]*3+[v],-1)*255).clip(0,255).astype(np.uint8)).resize((256,256)).save(D+'vignette.png')
+i,d=new(); 
+for k in(-1,0,1): c=256+k*105; d.rounded_rectangle((c-34,210,c+34,400),8,fill=W); d.pieslice((c-34,90,c+34,330),180,360,fill=W); d.rounded_rectangle((c-40,412,c+40,436),6,fill=W)
+save(i,'fire')
+i,d=new(); d.ellipse((110,110,402,402),outline=W,width=26); [d.rectangle(b,fill=W) for b in((243,50,269,190),(243,322,269,462),(50,243,190,269),(322,243,462,269))]; d.ellipse((240,240,272,272),fill=W); save(i,'aim')
+def man(d,p,w=44): d.line(p,fill=W,width=w,joint='curve'); [d.ellipse((a-w/2,b-w/2,a+w/2,b+w/2),fill=W) for a,b in p]
+i,d=new(); d.ellipse((250,90,340,180),fill=W); man(d,[(270,220),(200,320)],60); man(d,[(200,325),(310,330),(300,440)],42); man(d,[(200,325),(170,430),(100,440)],42); man(d,[(280,225),(350,290),(400,260)],30); save(i,'crouch')
+i,d=new(); d.ellipse((240,60,325,145),fill=W); man(d,[(270,185),(235,295)],58); man(d,[(235,300),(320,325),(295,410)],40); man(d,[(230,300),(170,370),(90,360)],40); man(d,[(275,190),(355,225),(400,165)],28); man(d,[(262,190),(185,215),(160,280)],28); d.line((130,460,380,460),fill=W,width=16); save(i,'jump')
+i,d=new(); d.arc((100,100,412,412),-60,200,fill=W,width=40); d.polygon([(300,40),(300,205),(425,130)],fill=W); d.rounded_rectangle((222,190,290,330),10,fill=W); save(i,'reload')
+i,d=new(); d.rounded_rectangle((160,240,370,430),50,fill=W); [d.rounded_rectangle((165+k*53,95+abs(k-1.4)*22,205+k*53,300),20,fill=W) for k in range(4)]; d.line((165,360,95,285),fill=W,width=42); d.ellipse((74,264,116,306),fill=W); save(i,'pickup')
+i,d=new(); d.polygon([(50,215),(330,215),(330,190),(362,190),(362,215),(470,215),(470,245),(300,245),(292,275),(255,275),(262,345),(212,360),(195,280),(170,280),(140,360),(95,350),(118,280),(50,300)],fill=W); d.arc((130,330,382,480),20,160,fill=W,width=18); d.polygon([(112,372),(170,380),(126,430)],fill=W); d.polygon([(400,372),(342,380),(386,430)],fill=W); save(i,'swap')
+i,d=new(); d.rounded_rectangle((130,140,382,440),60,fill=W); d.arc((190,60,322,220),180,360,fill=W,width=26); d.rounded_rectangle((170,300,342,400),20,fill=(255,255,255,0)); d.rounded_rectangle((184,314,328,386),12,fill=W); d.rectangle((130,232,382,250),fill=(255,255,255,0)); save(i,'bag')
+i,d=new(); d.ellipse((60,140,452,372),outline=W,width=30); d.ellipse((190,190,322,322),fill=W); save(i,'view')
+i,d=new(); [d.rounded_rectangle((100,b,412,b+42),20,fill=W) for b in(130,235,340)]; save(i,'menu')
+i,d=new(); d.rounded_rectangle((206,80,306,432),16,fill=W); d.rounded_rectangle((80,206,432,306),16,fill=W); save(i,'cross',64)
+i,d=new(); d.ellipse((110,60,402,340),fill=W); d.rounded_rectangle((180,300,332,430),24,fill=W); [d.ellipse(b,fill=(0,0,0,0)) for b in((160,160,240,250),(272,160,352,250))]; d.polygon([(256,250),(234,300),(278,300)],fill=(0,0,0,0)); [d.rectangle((k,360,k+10,430),fill=(0,0,0,0)) for k in(214,251,288)]; save(i,'skull',64)
+S=Image.new('RGB',(128*len(G),128),(60,70,80)); [S.paste(Image.open(D+g+'.png').resize((128,128)),(k*128,0),Image.open(D+g+'.png').resize((128,128))) for k,g in enumerate(G)]; S.save('icons.png')

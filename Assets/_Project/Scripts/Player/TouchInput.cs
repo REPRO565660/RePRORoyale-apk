@@ -17,6 +17,20 @@ public class TouchInput : MonoBehaviour
     public Vector2 MoveOrigin => moveOrigin;
     public ThirdPersonController Player { get; set; }
 
+#if UNITY_STANDALONE || UNITY_EDITOR
+    // Проверка на компьютере: клавиши WASD и мышь с зажатой правой кнопкой; Probe задаёт Sim-поля сам
+    [System.NonSerialized] public Vector2 SimMove, SimLook;
+    [System.NonSerialized] public bool SimFire;
+
+    private void ReadDesktop()
+    {
+        Move = Vector2.ClampMagnitude(SimMove + new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), 1f);
+        LookDelta = SimLook;
+        if (Input.GetMouseButton(1)) LookDelta += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 12f;
+        FireHeld = SimFire || Input.GetKey(KeyCode.LeftControl);
+    }
+#endif
+
     private int moveFinger = -1;
     private int lookFinger = -1;
     private Vector2 moveOrigin;
@@ -32,6 +46,9 @@ public class TouchInput : MonoBehaviour
     {
         Move = Vector2.zero;
         LookDelta = Vector2.zero;
+#if UNITY_STANDALONE || UNITY_EDITOR
+        if (!Input.touchSupported || SimFire || SimMove != Vector2.zero) ReadDesktop();
+#endif
         float half = Screen.width * 0.5f;
 
         foreach (Touch t in Input.touches)
