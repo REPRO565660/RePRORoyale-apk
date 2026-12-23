@@ -98,6 +98,7 @@ public class CombatHud : MonoBehaviour
         vestFill = Bar(vb.rectTransform, new Color(0.42f, 0.72f, 1f, 0.95f));
 
         for (int i = 0; i < slots.Length; i++) slots[i] = BuildSlot(i);
+        pendingMap = canvas.transform;
 
         compass = Text(root, "Компас", new Vector2(0.5f, 1f), new Vector2(900f, 44f), new Vector2(0f, -86f), 26f, TextAlignmentOptions.Center);
         compass.color = new Color(1f, 1f, 1f, 0.75f);
@@ -134,6 +135,7 @@ public class CombatHud : MonoBehaviour
     {
         controls = g;
         touchButtons = g != null ? g.GetComponentsInChildren<Button>(true) : new Button[0];
+        ShowButtons();
     }
 
     private Button[] touchButtons = new Button[0];
@@ -144,9 +146,37 @@ public class CombatHud : MonoBehaviour
     {
         if (padMode == PadInput.Active) return;
         padMode = PadInput.Active;
-        foreach (Button b in touchButtons) b.gameObject.SetActive(!padMode);
-        stickBase.gameObject.SetActive(!padMode);
+        ShowButtons();
         if (padMode && TouchInput.Instance != null) TouchInput.Instance.OnFireUp();
+    }
+
+    private void ShowButtons()
+    {
+        foreach (Button b in touchButtons) b.gameObject.SetActive(!padMode && (b.name != "fireLeft" || GameSettings.LeftFire));
+        stickBase.gameObject.SetActive(!padMode);
+    }
+
+    /// Набор кнопок поменяли в настройках
+    public static void RefreshButtons()
+    {
+        if (instance != null) instance.ShowButtons();
+    }
+
+    // Счётчик кадров: включается в настройках
+    private TMP_Text fps;
+    private float fpsTime;
+    private int fpsFrames;
+
+    private void UpdateFps()
+    {
+        if (fps == null) fps = Text(root, "Кадры", new Vector2(0f, 1f), new Vector2(236f, 26f), new Vector2(270f, -276f), 20f, TextAlignmentOptions.Center);
+        fps.enabled = GameSettings.ShowFps;
+        fpsFrames++;
+        fpsTime += Time.unscaledDeltaTime;
+        if (fpsTime < 0.5f) return;
+        if (fps.enabled) fps.text = Mathf.RoundToInt(fpsFrames / fpsTime) + " к/с";
+        fpsTime = 0f;
+        fpsFrames = 0;
     }
 
     private void BuildScope()
@@ -262,10 +292,16 @@ public class CombatHud : MonoBehaviour
         if (cinema || match == null || match.Player == null) return;
 
         ThirdPersonController p = match.Player;
+        if (pendingMap != null)
+        {
+            MapHud.Create(root, pendingMap, match);     // остров к этому времени построен
+            pendingMap = null;
+        }
         UpdateCross(p, dt);
         UpdateBars(p.Health, dt);
         UpdateSlots(p);
         UpdatePadMode();
+        UpdateFps();
         UpdateStick();
         UpdateCompass(p.transform);
 
@@ -376,6 +412,8 @@ public class CombatHud : MonoBehaviour
         Sfx.Ui("draw", 0.35f);
     }
 
+    private Transform pendingMap;
+
     private void UpdateStick()
     {
         TouchInput t = TouchInput.Instance;
@@ -421,7 +459,7 @@ public class CombatHud : MonoBehaviour
         r.offsetMin = r.offsetMax = Vector2.zero;
     }
 
-    private static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 size, Vector2 pos)
+    internal static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 size, Vector2 pos)
     {
         var go = new GameObject(name, typeof(RectTransform));
         var r = (RectTransform)go.transform;
@@ -432,7 +470,7 @@ public class CombatHud : MonoBehaviour
         return r;
     }
 
-    private static Image Img(RectTransform r, Sprite s, Color c)
+    internal static Image Img(RectTransform r, Sprite s, Color c)
     {
         Image i = r.gameObject.AddComponent<Image>();
         i.sprite = s;
@@ -441,7 +479,7 @@ public class CombatHud : MonoBehaviour
         return i;
     }
 
-    private static TMP_Text Text(Transform parent, string name, Vector2 anchor, Vector2 size, Vector2 pos, float font, TextAlignmentOptions align)
+    internal static TMP_Text Text(Transform parent, string name, Vector2 anchor, Vector2 size, Vector2 pos, float font, TextAlignmentOptions align)
     {
         TextMeshProUGUI t = Rect(parent, name, anchor, size, pos).gameObject.AddComponent<TextMeshProUGUI>();
         t.fontSize = font;

@@ -13,7 +13,7 @@ public class ThirdPersonCamera : MonoBehaviour
     public Camera Cam { get; private set; }
     public Transform Target { get; set; }
     public ThirdPersonController Controller { get; set; }
-    public bool FirstPerson { get; private set; } = true;
+    public bool FirstPerson { get; private set; }
     public bool Cinematic { get; set; }
     public ViewModel View { get; private set; }
     public float Pitch => pitch;
@@ -30,9 +30,11 @@ public class ThirdPersonCamera : MonoBehaviour
     private void Awake()
     {
         Cam = GetComponent<Camera>();
+        FirstPerson = GameSettings.FirstPerson;
     }
 
-    public void ToggleView() => FirstPerson = !FirstPerson;
+    /// Выбранный вид запоминается на следующие матчи
+    public void ToggleView() => GameSettings.FirstPerson = FirstPerson = !FirstPerson;
 
     /// Точка глаз игрока и направление взгляда без тряски
     public Vector3 EyePosition => Target != null ? Target.position + Vector3.up * eye : transform.position;
@@ -75,7 +77,7 @@ public class ThirdPersonCamera : MonoBehaviour
         bool scoped = aiming && FirstPerson && id == "sniper";
 
         Vector2 look = TouchInput.Instance != null ? TouchInput.Instance.LookDelta : Vector2.zero;
-        float zoom = Cam.fieldOfView / 70f;
+        float zoom = Cam.fieldOfView / 70f * (aiming ? GameSettings.AimSensitivity : 1f);
         pitch = Mathf.Clamp(pitch - look.y * GameSettings.Sensitivity * 0.12f * zoom, minPitch, maxPitch);
         recoilTarget = Mathf.MoveTowards(recoilTarget, 0f, dt * (4f + recoilTarget * 5f));
         recoil = Mathf.Lerp(recoil, recoilTarget, 1f - Mathf.Exp(-28f * dt));

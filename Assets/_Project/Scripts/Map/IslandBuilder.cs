@@ -23,7 +23,7 @@ public class IslandBuilder : MonoBehaviour
     private System.Random art;                                       // своя случайность: картинка не сбивает карту
     private readonly List<Vector4> taken = new List<Vector4>();      // занятые круги: x, z, радиус
 
-    private static readonly string[] PoiNames = { "Посёлок", "Порт", "Завод", "Лес", "Ферма", "Маяк", "Карьер" };
+    public static readonly string[] PoiNames = { "Посёлок", "Порт", "Завод", "Лес", "Ферма", "Маяк", "Карьер" };
 
     public void Build()
     {
@@ -34,6 +34,7 @@ public class IslandBuilder : MonoBehaviour
         LootPoints.Clear();
         taken.Clear();
         WorldArt.Built.Clear();
+        MapArt.Marks.Clear();
         Roads.Clear();
         CreateGround();
         CreatePois();
@@ -44,6 +45,7 @@ public class IslandBuilder : MonoBehaviour
         BakeNavMesh();
         CollectSpawns();
         WorldArt.Ground(transform, size, PoiCenters, 11);
+        MapArt.Build(size, PoiCenters);
         AddBorders();
         VillageArt.ForestRing(transform, size * 0.5f, seed);
         GrassField grass = gameObject.AddComponent<GrassField>();
@@ -118,6 +120,7 @@ public class IslandBuilder : MonoBehaviour
                     var box = new Vector3(w, h, d);
                     Solid(transform, "Дом", p + Vector3.up * h * 0.5f, q, box);
                     WorldArt.House(transform, p, q, box, art, plant);
+                    MapArt.Add(plant ? MapArt.Kind.Plant : MapArt.Kind.House, p, q.eulerAngles.y, w + 0.8f, d + 0.8f);
                     LootPoints.Add(p + q * new Vector3(Rnd(1.2f, w * 0.45f) * (art.Next(2) * 2 - 1), 0f, -d * 0.5f - 1.1f));
                     LootPoints.Add(p + q * new Vector3((w * 0.5f + 1.1f) * (art.Next(2) * 2 - 1), 0f, Rnd(-0.4f, 0.4f) * d));
                     LootPoints.Add(p + q * new Vector3(Rnd(-0.4f, 0.4f) * w, 0f, d * 0.5f + 1.2f));
@@ -224,6 +227,7 @@ public class IslandBuilder : MonoBehaviour
         c.radius = 0.27f;
         c.height = 3.4f;
         WorldArt.Tree(parent, p, art);
+        MapArt.Add(MapArt.Kind.Tree, parent.localPosition + p, 0f, 5f, 5f);
         Take(parent.localPosition + p, 1.2f);
     }
 
@@ -313,6 +317,7 @@ public class IslandBuilder : MonoBehaviour
         Quaternion q = Quaternion.Euler(0f, Mathf.Round(angle / 90f) * 90f + Rnd(-7f, 7f), 0f);
         Solid(transform, "Контейнер", p + Vector3.up * 1.3f, q, new Vector3(6f, 2.6f, 2.4f));
         WorldArt.Container(transform, p, q, art.Next(4));
+        MapArt.Add(MapArt.Kind.Container, p, q.eulerAngles.y, 6f, 2.4f);
         LootPoints.Add(p + q * new Vector3(Rnd(-2f, 2f), 0f, 2f * (art.Next(2) * 2 - 1)));
         if (art.NextDouble() > 0.3) return;
         Quaternion q2 = q * Quaternion.Euler(0f, Rnd(-9f, 9f), 0f);
@@ -369,6 +374,7 @@ public class IslandBuilder : MonoBehaviour
             Quaternion q = Quaternion.Euler(0f, Rnd(0f, 360f), 0f);
             Solid(transform, "Камень", p + Vector3.up * scale.y * 0.42f, q, new Vector3(scale.x * 0.80f, scale.y * 0.86f, scale.z * 0.80f));
             WorldArt.Boulder(transform, p, q, scale, art.Next(3));
+            MapArt.Add(MapArt.Kind.Rock, p, 0f, s, s);
             Take(p, s * 0.7f);
         }
         for (int i = 0; i < 260; i++)

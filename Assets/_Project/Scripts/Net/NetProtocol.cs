@@ -67,6 +67,7 @@ public class WorldMsg
 {
     public float zx, zz, zr, zt;   // центр зоны, радиус, секунд до сужения
     public int zp;                 // номер фазы
+    public float nx, nz, nr;       // следующий круг
     public EntityState[] e;
 }
 

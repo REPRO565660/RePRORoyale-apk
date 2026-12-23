@@ -38,6 +38,9 @@ public class MatchManager : MonoBehaviour
         }
     }
 
+    /// Центры посёлков: для подписей на карте
+    public List<Vector3> Pois => island.PoiCenters;
+
     /// (победа, место) — для игрока на этом телефоне
     public event System.Action<bool, int> Ended;
 
@@ -67,6 +70,14 @@ public class MatchManager : MonoBehaviour
         WorldArt.ApplyLighting();
         zone.Remote = IsClient;
         island.Build();
+        // Остров у всех одинаковый, а высадка, лут и зона в каждом матче новые
+        Random.InitState(System.Environment.TickCount);
+        List<Vector3> spots = island.SpawnPoints;
+        for (int i = spots.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            (spots[i], spots[j]) = (spots[j], spots[i]);
+        }
         zone.Begin(island.Center, island.Radius);
 
         if (IsClient)
@@ -179,7 +190,8 @@ public class MatchManager : MonoBehaviour
         if (look.sqrMagnitude > 1f) Player.transform.rotation = Quaternion.LookRotation(look);
         yield return cine.Intro(Player.transform, poi);
         Intro = false;
-        Sfx.Music("wind", 0.35f, true);
+        Sfx.Ambient("wind", 0.30f);
+        Sfx.Music("music_match", 0.6f, true, 5f);
     }
 
     private void OnMatchEnded(bool won, int place)

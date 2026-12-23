@@ -48,3 +48,4 @@ __pycache__/
 
 # Ключ подписи проверочных сборок
 .signing/
+.gradle-home/

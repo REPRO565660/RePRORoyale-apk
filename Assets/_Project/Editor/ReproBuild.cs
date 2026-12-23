@@ -45,7 +45,12 @@ public static class ReproBuild
             string apkPath = Path.Combine(ProjectRoot(), ApkRelativePath);
             Directory.CreateDirectory(Path.GetDirectoryName(apkPath));
 
-            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            // Библиотеки Gradle лежат в папке проекта: GitHub Actions хранит её между сборками
+            string gradle = Path.GetFullPath(Path.Combine(ProjectRoot(), ".gradle-home"));
+            Directory.CreateDirectory(gradle);
+            System.Environment.SetEnvironmentVariable("GRADLE_USER_HOME", gradle);
+
+            var options = new BuildPlayerOptions
             {
                 scenes = new[] { MenuScene, LobbyScene, MatchScene },
                 locationPathName = apkPath,
@@ -53,7 +58,8 @@ public static class ReproBuild
                 // С ключом — обычная версия: быстрее и без отладочного окна поверх игры.
                 // Без ключа — Development: Gradle подписывает её сам, иначе телефон APK не примет.
                 options = ConfigureSigning() ? BuildOptions.None : BuildOptions.Development,
-            });
+            };
+            BuildReport report = BuildWithRetry(options);
 
             BuildSummary summary = report.summary;
             if (summary.result != BuildResult.Succeeded)
@@ -66,6 +72,33 @@ public static class ReproBuild
         catch (System.Exception e)
         {
             Fail("Сборка APK прервана исключением: " + e);
+        }
+    }
+
+    /// Сервер библиотек иногда отвечает «слишком много запросов». Тогда ждём и повторяем: код уже собран, это быстро
+    private static BuildReport BuildWithRetry(BuildPlayerOptions options)
+    {
+        bool network = false;
+        void Watch(string text, string trace, LogType type)
+        {
+            foreach (string sign in new[] { "Too Many Requests", "Could not GET", "Could not HEAD", "Connection reset", "Read timed out" })
+                network |= text.Contains(sign);
+        }
+        Application.logMessageReceived += Watch;
+        try
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                network = false;
+                BuildReport report = BuildPipeline.BuildPlayer(options);
+                if (report.summary.result == BuildResult.Succeeded || !network || attempt >= 4) return report;
+                Debug.LogWarning("Сбой сети при сборке, попытка " + attempt + ". Жду и повторяю");
+                System.Threading.Thread.Sleep(attempt * 45000);
+            }
+        }
+        finally
+        {
+            Application.logMessageReceived -= Watch;
         }
     }
 
@@ -380,17 +413,15 @@ public static class ReproBuild
         art.texture = Resources.Load<Texture2D>("Art/Menu/menu_bg");
         art.raycastTarget = false;
 
-        // Колонка слева: логотип, кнопки, чувствительность. MenuScreen выдвигает их по очереди
+        // Колонка слева: логотип и кнопки. MenuScreen выдвигает их по очереди
         RectTransform column = MakeRect(root, "Колонка", new Vector2(0f, 0.5f), new Vector2(370f, 0f), new Vector2(500f, 1000f));
         Picture(column, "logo", 335f, new Vector2(580f, 235f), -20f);
         Button play = MenuButton(column, "play", 150f);
         Button lan = MenuButton(column, "lan", 50f);
-        Button pad = MenuButton(column, "controls", -43f);
-        Button about = MenuButton(column, "about", -136f);
-        Button quit = MenuButton(column, "quit", -229f);
-        Picture(column, "sens", -314f, new Vector2(500f, 38f), 0f);
-        Slider sensitivity = MakeSlider(column, new Vector2(0f, -362f));
-        sensitivity.gameObject.AddComponent<CanvasGroup>();
+        Button settings = MenuButton(column, "settings", -43f);
+        Button pad = MenuButton(column, "controls", -136f);
+        Button about = MenuButton(column, "about", -229f);
+        Button quit = MenuButton(column, "quit", -322f);
 
         RectTransform aboutPanel = MakePanel(root, "О игре: панель", PanelColor);
         TMP_Text aboutText = AddText(MakeRect(aboutPanel, "О игре: текст", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(1100f, 420f)),
@@ -406,12 +437,12 @@ public static class ReproBuild
         Wire(screen, "column", column);
         Wire(screen, "black", black);
         Wire(menu, "screen", screen);
-        Wire(menu, "sensitivity", sensitivity);
         Wire(menu, "aboutPanel", aboutPanel.gameObject);
         Wire(menu, "aboutText", aboutText);
 
         AddClick(play, menu.Play);
         AddClick(lan, menu.OpenLan);
+        AddClick(settings, menu.OpenSettings);
         AddClick(pad, menu.OpenControls);
         AddClick(about, menu.OpenAbout);
         AddClick(close, menu.CloseAbout);
@@ -474,6 +505,7 @@ public static class ReproBuild
         fire.gameObject.AddComponent<HoldRelay>();
         Button fireLeft = RoundButton(pad, "fire", new Vector2(0f, 0f), new Vector2(170f, 610f), 140f);
         fireLeft.gameObject.AddComponent<HoldRelay>();
+        fireLeft.name = "fireLeft";      // выключается в настройках
         AddClick(RoundButton(pad, "aim", br, new Vector2(-110f, 560f), 150f), touch.OnAimButton);
         AddClick(RoundButton(pad, "jump", br, new Vector2(-110f, 150f), 140f), touch.OnJumpButton);
         AddClick(RoundButton(pad, "crouch", br, new Vector2(-290f, 120f), 140f), touch.OnCrouchButton);
@@ -482,7 +514,7 @@ public static class ReproBuild
         AddClick(RoundButton(pad, "pickup", br, new Vector2(-330f, 540f), 130f), touch.OnPickupButton);
         AddClick(RoundButton(pad, "bag", new Vector2(0f, 0f), new Vector2(560f, 110f), 120f), inventory.TogglePanel);
         AddClick(RoundButton(pad, "view", new Vector2(1f, 1f), new Vector2(-80f, -140f), 100f), touch.OnViewButton);
-        AddClick(RoundButton(pad, "menu", new Vector2(0f, 1f), new Vector2(80f, -80f), 100f), hud.BackToMenu);
+        AddClick(RoundButton(pad, "menu", new Vector2(0f, 1f), new Vector2(80f, -80f), 100f), hud.OpenPause);
 
         // Рюкзак: сетка 4×3 и справа строка «надето»
         RectTransform invPanel = MakeRect(root, "Рюкзак", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300f, 720f));
@@ -627,39 +659,6 @@ public static class ReproBuild
         c.fadeDuration = 0.06f;
         button.colors = c;
         return button;
-    }
-
-    private static Slider MakeSlider(Transform parent, Vector2 pos)
-    {
-        RectTransform root = MakeRect(parent, "Чувствительность", new Vector2(0.5f, 0.5f), pos, new Vector2(500f, 44f));
-        // Широкая невидимая область ловит палец, видна только тонкая линия
-        root.gameObject.AddComponent<Image>().color = Color.clear;
-        Slider slider = root.gameObject.AddComponent<Slider>();
-
-        RectTransform track = MakeFill(root, "Линия");
-        track.offsetMin = new Vector2(4f, 18f);
-        track.offsetMax = new Vector2(-4f, -18f);
-        track.gameObject.AddComponent<Image>().color = new Color(0.55f, 0.72f, 0.85f, 0.30f);
-
-        RectTransform area = MakeFill(root, "Область");
-        area.offsetMin = new Vector2(4f, 18f);
-        area.offsetMax = new Vector2(-4f, -18f);
-
-        RectTransform fill = MakeFill(area, "Заполнение");
-        fill.anchorMax = new Vector2(0f, 1f);
-        fill.gameObject.AddComponent<Image>().color = new Color(1f, 0.22f, 0.66f, 1f);
-
-        RectTransform handleArea = MakeFill(root, "Ползунок");
-        handleArea.offsetMin = new Vector2(10f, 0f);
-        handleArea.offsetMax = new Vector2(-10f, 0f);
-        RectTransform handle = MakeRect(handleArea, "Ручка", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 0f));
-        Image handleImage = handle.gameObject.AddComponent<Image>();
-        handleImage.sprite = Resources.Load<Sprite>("Art/Menu/knob");
-
-        slider.fillRect = fill;
-        slider.handleRect = handle;
-        slider.targetGraphic = handleImage;
-        return slider;
     }
 
     private static TMP_Text AddText(RectTransform rt, string text, float fontSize, TextAlignmentOptions align)

@@ -26,6 +26,9 @@ public class SafeZone : MonoBehaviour
 
     public Vector3 Center { get; private set; }
     public float Radius { get; private set; }
+    /// Круг, до которого зона сузится в следующий раз: его показывает карта
+    public Vector3 NextCenter { get; private set; }
+    public float NextRadius { get; private set; }
     public int PhaseNumber => Remote ? netPhase : phaseIndex + 1;
     public float TimeLeft => Remote ? netTimeLeft : shrinking
         ? Mathf.Max(0f, Current.shrinkSeconds - timer)
@@ -73,12 +76,15 @@ public class SafeZone : MonoBehaviour
         timer = 0f;
         shrinking = false;
         running = true;
+        PickNext();
         DrawRing();
     }
 
     /// Клиент по Wi-Fi: круг, фаза и время до сужения приходят с хоста
-    public void ApplyNet(Vector3 center, float radius, int phase, float timeLeft)
+    public void ApplyNet(Vector3 center, float radius, int phase, float timeLeft, Vector3 nextCenter, float nextRadius)
     {
+        NextCenter = nextCenter;
+        NextRadius = nextRadius;
         Center = center;
         Radius = radius;
         netPhase = phase;
@@ -103,7 +109,7 @@ public class SafeZone : MonoBehaviour
 
         if (!shrinking)
         {
-            if (timer >= p.waitSeconds) BeginShrink(p);
+            if (timer >= p.waitSeconds) BeginShrink();
         }
         else
         {
@@ -115,6 +121,7 @@ public class SafeZone : MonoBehaviour
                 shrinking = false;
                 timer = 0f;
                 phaseIndex = Mathf.Min(phaseIndex + 1, phases.Length - 1);
+                PickNext();
             }
         }
 
@@ -132,17 +139,22 @@ public class SafeZone : MonoBehaviour
         DrawRing();
     }
 
-    private void BeginShrink(Phase p)
+    private void BeginShrink()
     {
         shrinking = true;
         timer = 0f;
         fromRadius = Radius;
-        toRadius = Radius * p.radiusFraction;
+        toRadius = NextRadius;
         fromCenter = Center;
+        toCenter = NextCenter;
+    }
 
-        // Новый круг целиком лежит внутри старого
-        Vector2 r = Random.insideUnitCircle * Mathf.Max(0f, fromRadius - toRadius);
-        toCenter = Center + new Vector3(r.x, 0f, r.y);
+    /// Новый круг известен заранее и целиком лежит внутри старого
+    private void PickNext()
+    {
+        NextRadius = Radius * Current.radiusFraction;
+        Vector2 r = Random.insideUnitCircle * Mathf.Max(0f, Radius - NextRadius);
+        NextCenter = Center + new Vector3(r.x, 0f, r.y);
     }
 
     private void DrawRing()

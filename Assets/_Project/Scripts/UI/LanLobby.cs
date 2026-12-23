@@ -62,6 +62,8 @@ public class LanLobby : MonoBehaviour
         art.raycastTarget = false;
         art.rectTransform.sizeDelta = new Vector2(2560f, 1440f);
 
+        Sfx.Ambient("rain", 0.22f);
+        Sfx.Music("music_menu", 0.55f, true, 2f);
         BuildStartView(root);
         BuildHostView(root);
         BuildJoinView(root);

@@ -34,14 +34,15 @@ public class MenuScreen : MonoBehaviour
             mat.SetFloat("_Aspect", ImageAspect);
             art.material = mat;
         }
-        Application.targetFrameRate = 60;
+        Application.targetFrameRate = GameSettings.Fps;
         Screen.sleepTimeout = SleepTimeout.SystemSetting;
         Apply(0f);
     }
 
     private void Start()
     {
-        Sfx.Music("rain", 0.55f, true);
+        Sfx.Ambient("rain", 0.38f);
+        Sfx.Music("music_menu", 0.55f, true, 3f);
     }
 
     private void Update()

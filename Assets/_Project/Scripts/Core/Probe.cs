@@ -30,6 +30,10 @@ public class Probe : MonoBehaviour
         yield return new WaitForSecondsRealtime(4f);
         yield return Shot("a-menu");
         PadInput.ReadAxis(1);        // нет осей в настройках ввода — будет ошибка в журнале
+        FindObjectOfType<MainMenu>().OpenSettings();
+        yield return Frames(5);
+        yield return Shot("a0-settings");
+        FindObjectOfType<SettingsPanel>().Close();
         FindObjectOfType<MainMenu>().OpenControls();
         yield return Frames(20);
         yield return Shot("a1-controls");
@@ -125,6 +129,17 @@ public class Probe : MonoBehaviour
         Debug.Log("PROBE оружие: " + held + " → " + swapped + " → " + inv.ActiveWeapon.Def.Id + ", вижу вещь: " + (seen != null ? seen.Item.Title : "нет")
             + ", рюкзак " + bag + " → " + inv.Backpack.Count + ", вещей на острове " + LootManager.Instance.All.Count);
         t.SimMove = Vector2.zero;
+        MapHud.Toggle();
+        yield return Frames(3);
+        yield return Shot("e3-map");
+        MapHud.Toggle();
+        Hud hud = FindObjectOfType<Hud>();
+        hud.OpenPause();
+        yield return Frames(3);
+        yield return Shot("e4-pause");
+        float paused = Time.timeScale;
+        hud.OpenPause();
+        Debug.Log("PROBE пауза: время " + paused + " → " + Time.timeScale + ", карта закрыта " + !MapHud.IsOpen + ", точек интереса " + m.Pois.Count);
         int near = 0;
         foreach (Health h in m.Entities)
         {

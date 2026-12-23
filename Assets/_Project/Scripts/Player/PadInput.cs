@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 
 public enum PadAction
 {
-    Fire, Aim, Jump, Crouch, Reload, Swap, Pickup, Heal, Bag, View, Menu,
+    Fire, Aim, Jump, Crouch, Reload, Swap, Pickup, Heal, Bag, Map, View, Menu,
     MoveUp, MoveDown, MoveLeft, MoveRight, LookUp, LookDown, LookLeft, LookRight,
 }
 
@@ -127,6 +127,7 @@ public static class PadInput
             case PadAction.Swap: return new[] { B(3) };
             case PadAction.Bag: return new[] { B(4) };
             case PadAction.Pickup: return new[] { B(5) };
+            case PadAction.Map: return new[] { B(11) };
             case PadAction.View: return new[] { B(9) };
             case PadAction.Heal: return new[] { S(6, -1) };
             case PadAction.Menu: return new[] { B(10) };
@@ -204,8 +205,9 @@ public static class PadInput
             case PadAction.Pickup: return "Подобрать";
             case PadAction.Heal: return "Лечиться";
             case PadAction.Bag: return "Рюкзак";
+            case PadAction.Map: return "Карта";
             case PadAction.View: return "Вид: глаза / плечо";
-            case PadAction.Menu: return "Выход в меню (держать)";
+            case PadAction.Menu: return "Пауза и настройки";
             case PadAction.MoveUp: return "Идти вперёд";
             case PadAction.MoveDown: return "Идти назад";
             case PadAction.MoveLeft: return "Идти влево";

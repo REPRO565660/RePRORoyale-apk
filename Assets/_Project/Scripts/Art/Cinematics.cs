@@ -173,19 +173,44 @@ public class GraphicsTuning : MonoBehaviour
     public static void Apply(Camera cam)
     {
         QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = 60;
+        Application.targetFrameRate = GameSettings.Fps;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
-        // На экранах 2K и 4K рисуем в 1080p: меньше нагрев, выше скорость
-        if (Application.isMobilePlatform && Screen.height > 1080)
-            Screen.SetResolution(Mathf.RoundToInt(Screen.width * 1080f / Screen.height), 1080, true);
         cam.allowHDR = true;
         cam.allowMSAA = true;
-        cam.gameObject.AddComponent<GraphicsTuning>().Set(2);
+        cam.gameObject.AddComponent<GraphicsTuning>().Choose();
+    }
+
+    /// Качество поменяли в настройках
+    public static void Refresh()
+    {
+        GraphicsTuning g = FindObjectOfType<GraphicsTuning>();
+        if (g != null) g.Choose();
+    }
+
+    private static bool Auto => GameSettings.Quality == 0;
+
+    private void Choose()
+    {
+        time = 0f;
+        frames = slow = 0;
+        Set(Auto ? GameSettings.AutoLevel : GameSettings.Quality - 1);
+    }
+
+    private static int nativeWidth, nativeHeight;
+
+    /// На экранах 2K и 4K рисуем в 1080p, на слабых телефонах — ещё мельче: меньше нагрев, выше скорость
+    private static void Resolution(int lines)
+    {
+        if (!Application.isMobilePlatform) return;
+        if (nativeHeight == 0) { nativeWidth = Screen.width; nativeHeight = Screen.height; }
+        int h = Mathf.Min(lines, nativeHeight);
+        if (Screen.height != h) Screen.SetResolution(Mathf.RoundToInt(nativeWidth * (float)h / nativeHeight), h, true);
     }
 
     public void Set(int value)
     {
         level = Mathf.Clamp(value, 0, 2);
+        Resolution(level == 2 ? 1080 : level == 1 ? 900 : 720);
         QualitySettings.shadows = level == 0 ? ShadowQuality.HardOnly : ShadowQuality.All;
         QualitySettings.shadowResolution = level == 2 ? ShadowResolution.High : ShadowResolution.Medium;
         QualitySettings.shadowCascades = level == 2 ? 2 : 1;
@@ -201,16 +226,17 @@ public class GraphicsTuning : MonoBehaviour
 
     private void Update()
     {
-        if (level == 0 || Time.timeScale < 0.9f) return;
+        if (!Auto || level == 0 || Time.timeScale < 0.9f) return;
         time += Time.unscaledDeltaTime;
         frames++;
         if (time < 3f) return;
         float fps = frames / time;
         time = 0f;
         frames = 0;
-        slow = fps < 38f ? slow + 1 : 0;
+        slow = fps < Mathf.Min(38f, GameSettings.Fps * 0.8f) ? slow + 1 : 0;
         if (slow < 2) return;
         slow = 0;
         Set(level - 1);
+        GameSettings.AutoLevel = level;
     }
 }

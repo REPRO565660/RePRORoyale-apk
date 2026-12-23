@@ -92,6 +92,9 @@ public class NetMatch : MonoBehaviour
             zr = zone.Radius,
             zt = zone.TimeLeft,
             zp = zone.PhaseNumber,
+            nx = zone.NextCenter.x,
+            nz = zone.NextCenter.z,
+            nr = zone.NextRadius,
         };
         var list = new EntityState[match.Entities.Count];
         for (int i = 0; i < list.Length; i++)
@@ -248,7 +251,7 @@ public class NetMatch : MonoBehaviour
     private void ApplyWorld(WorldMsg w)
     {
         if (SafeZone.Instance != null)
-            SafeZone.Instance.ApplyNet(new Vector3(w.zx, 0f, w.zz), w.zr, w.zp, w.zt);
+            SafeZone.Instance.ApplyNet(new Vector3(w.zx, 0f, w.zz), w.zr, w.zp, w.zt, new Vector3(w.nx, 0f, w.nz), w.nr);
 
         if (w.e == null) return;
         foreach (EntityState e in w.e)

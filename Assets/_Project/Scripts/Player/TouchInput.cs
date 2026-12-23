@@ -33,7 +33,6 @@ public class TouchInput : MonoBehaviour
 
     private bool touchFire, padFire;
     private bool padAim;                 // прицел включён геймпадом: отпустили курок — выключаем
-    private float menuHeld;
     private InventoryPanel bag;
 
     private int moveFinger = -1;
@@ -104,18 +103,13 @@ public class TouchInput : MonoBehaviour
     {
         PadInput.Poll();
         if (bag == null) bag = FindObjectOfType<InventoryPanel>();
-        bool window = bag != null && bag.IsOpen;
+        bool window = bag != null && bag.IsOpen || SettingsPanel.AnyOpen;
         padFire = !window && PadInput.Held(PadAction.Fire);
         if (Player == null) return;
 
-        if (PadInput.Down(PadAction.Bag) && bag != null) bag.TogglePanel();
-        menuHeld = PadInput.Held(PadAction.Menu) ? menuHeld + Time.unscaledDeltaTime : 0f;
-        if (menuHeld > 1f)
-        {
-            menuHeld = 0f;
-            FindObjectOfType<Hud>()?.BackToMenu();
-            return;
-        }
+        if (PadInput.Down(PadAction.Map) && !window) MapHud.Toggle();
+        if (PadInput.Down(PadAction.Bag) && bag != null && !SettingsPanel.AnyOpen) bag.TogglePanel();
+        if (PadInput.Down(PadAction.Menu)) FindObjectOfType<Hud>()?.OpenPause();
 
         Vector2 move = PadInput.Move();
         if (move != Vector2.zero && !window) Move = move;

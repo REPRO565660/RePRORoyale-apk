@@ -3,25 +3,17 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-/// Главное меню RePRO Royale: играть, чувствительность, About.
+/// Главное меню RePRO Royale: играть, Wi-Fi, настройки, управление, об игре.
 public class MainMenu : MonoBehaviour
 {
     private const string MatchScene = "Island_Map01";
 
-    [SerializeField] private Slider sensitivity;
     [SerializeField] private GameObject aboutPanel;
     [SerializeField] private TMP_Text aboutText;
     [SerializeField] private MenuScreen screen;
 
     private void Start()
     {
-        if (sensitivity != null)
-        {
-            sensitivity.minValue = 0.3f;
-            sensitivity.maxValue = 2f;
-            sensitivity.value = GameSettings.Sensitivity;
-            sensitivity.onValueChanged.AddListener(v => GameSettings.Sensitivity = v);
-        }
         if (aboutPanel != null) aboutPanel.SetActive(false);
         if (aboutText != null)
             aboutText.text = "RePRO Royale\nВерсия 0.1 (прототип)\nРазработчик: RePRO Labs\nАвтор: REPRO5656\n© 2026";
@@ -51,8 +43,17 @@ public class MainMenu : MonoBehaviour
 
     private ControlsPanel controls;
 
+    /// Кнопка «Настройки»: звук, обзор, графика
+    public void OpenSettings()
+    {
+        if (settings == null) settings = SettingsPanel.Create(transform, null);
+        settings.Open(UnityEngine.EventSystems.EventSystem.current != null ? UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject : null);
+    }
+
+    private SettingsPanel settings;
+
     /// Открыто окно поверх меню: выделение геймпада остаётся в нём
-    public bool HasWindow => (controls != null && controls.IsOpen) || (aboutPanel != null && aboutPanel.activeSelf);
+    public bool HasWindow => (controls != null && controls.IsOpen) || (settings != null && settings.IsOpen) || (aboutPanel != null && aboutPanel.activeSelf);
 
     public void OpenAbout()
     {

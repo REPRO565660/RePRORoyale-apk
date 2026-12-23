@@ -39,6 +39,12 @@ public class Hud : MonoBehaviour
     {
         ThirdPersonController p = match.Player;
         if (p != null) UpdatePlayer(p);
+        // Кнопка «Назад» телефона: закрыть карту или настройки, иначе — пауза
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (MapHud.IsOpen) MapHud.Toggle();
+            else OpenPause();
+        }
 
         // Геймпад: в бою интерфейс не выделен, на экране итога выделена первая кнопка
         if (bag == null) bag = GetComponent<InventoryPanel>();
@@ -47,7 +53,7 @@ public class Hud : MonoBehaviour
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
                 PadInput.Focus(resultPanel.GetComponentInChildren<Button>().gameObject);
         }
-        else if (!shown && (bag == null || !bag.IsOpen))
+        else if (!shown && (bag == null || !bag.IsOpen) && !SettingsPanel.AnyOpen)
         {
             PadInput.Focus(null);
         }
@@ -107,6 +113,21 @@ public class Hud : MonoBehaviour
     {
         if (!NetSession.Active) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
+
+    /// Кнопка меню в бою: пауза, настройки и выход. Второе нажатие закрывает
+    public void OpenPause()
+    {
+        if (settings != null && settings.IsOpen)
+        {
+            if (settings.gameObject.activeSelf && !settings.ControlsOpen) settings.Close();
+            return;
+        }
+        if (shown || match.Intro || match.Player == null || !match.Player.IsAlive || match.Finished) return;
+        if (settings == null) settings = SettingsPanel.Create(transform, BackToMenu);
+        settings.Open(null);
+    }
+
+    private SettingsPanel settings;
 
     public void BackToMenu()
     {

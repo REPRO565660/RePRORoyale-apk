@@ -209,7 +209,7 @@ public class ControlsPanel : MonoBehaviour
 
     // ---- Помощники ----
 
-    private static RectTransform Rect(Transform parent, string name, Vector2 pos, Vector2 size)
+    internal static RectTransform Rect(Transform parent, string name, Vector2 pos, Vector2 size)
     {
         var go = new GameObject(name, typeof(RectTransform));
         var r = (RectTransform)go.transform;
@@ -220,7 +220,7 @@ public class ControlsPanel : MonoBehaviour
         return r;
     }
 
-    private static TMP_Text Text(Transform parent, string text, Vector2 pos, Vector2 size, float font, TextAlignmentOptions align)
+    internal static TMP_Text Text(Transform parent, string text, Vector2 pos, Vector2 size, float font, TextAlignmentOptions align)
     {
         TextMeshProUGUI t = Rect(parent, "Текст", pos, size).gameObject.AddComponent<TextMeshProUGUI>();
         t.text = text;
@@ -231,7 +231,7 @@ public class ControlsPanel : MonoBehaviour
         return t;
     }
 
-    private static Button MakeButton(Transform parent, string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction action)
+    internal static Button MakeButton(Transform parent, string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction action)
     {
         RectTransform r = Rect(parent, label, pos, size);
         Image image = r.gameObject.AddComponent<Image>();

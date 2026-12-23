@@ -39,6 +39,7 @@ public class ThirdPersonController : MonoBehaviour
         // (в прицеле обзор медленнее, чтобы наводиться точнее)
         if (view == null) view = FindObjectOfType<ThirdPersonCamera>();
         float zoom = view != null && view.Cam != null ? view.Cam.fieldOfView / 70f : 1f;
+        if (IsAiming) zoom *= GameSettings.AimSensitivity;
         transform.Rotate(0f, input.LookDelta.x * GameSettings.Sensitivity * 0.12f * zoom, 0f);
 
         if (cc.isGrounded)
