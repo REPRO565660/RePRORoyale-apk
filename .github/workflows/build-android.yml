@@ -84,6 +84,14 @@ jobs:
             "$SIGNER" verify --verbose "$APK" || { echo "APK без корректной подписи, на телефон не установится"; exit 1; }
           fi
 
+      - name: Загрузить APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RePRORoyale-apk
+          path: build/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
       # Рабочие ветки: настоящая игра запускается на сборочной машине, кадры и ошибки идут в журнал.
       - name: Собрать игру для проверки
         if: github.ref != 'refs/heads/main'
@@ -109,11 +117,3 @@ jobs:
             i=0
             while read -r line; do echo "@@SHOT $name $i $n $line"; i=$((i+1)); done < "$RUNNER_TEMP/b64"
           done
-
-      - name: Загрузить APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: RePRORoyale-apk
-          path: build/**/*.apk
-          if-no-files-found: error
-          retention-days: 30
