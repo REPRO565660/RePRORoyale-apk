@@ -1,0 +1,38 @@
+name: Выложить RePRO Royale в Releases
+
+on:
+  push:
+    branches: [claude/release-royale-25]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Взять APK сборки 25
+        run: |
+          gh run download 51444477790 -n RePRORoyale-apk -D apk
+          APK=$(find apk -name '*.apk' | head -n 1)
+          test -n "$APK"
+          mv "$APK" RePRO-Royale.apk
+          ls -l RePRO-Royale.apk
+          sha256sum RePRO-Royale.apk
+      - name: Проверить APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BT/aapt" dump badging RePRO-Royale.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:"
+          "$BT/apksigner" verify --print-certs RePRO-Royale.apk
+      - name: Создать релиз
+        run: |
+          gh release create royale-v25 RePRO-Royale.apk \
+            --target f07b3232e29e6be1084cdd7007ee2b38600feee9 \
+            --title "RePRO Royale, сборка 25" \
+            --notes "APK для Android. Новая графика, вид от первого лица, карта, настройки, музыка, геймпад, исправления игры по Wi-Fi." \
+            --latest=false
