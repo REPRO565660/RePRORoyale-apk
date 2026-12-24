@@ -2,7 +2,7 @@ name: Сборка APK (Smart Shop CCTV)
 
 on:
   push:
-    branches: [cctv-android-apk]
+    branches: [cctv-android-apk, claude/fast-apk-cache]
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,17 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Библиотеки Gradle и готовые результаты задач с прошлых сборок.
+      # Ключ новый на каждый запуск, поэтому берётся и обновляется самый свежий кэш.
+      - name: Кэш Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-cctv-${{ github.run_id }}
+          restore-keys: |
+            gradle-cctv-
       - name: Создать проект Android
         shell: bash
         run: |
@@ -34,6 +45,8 @@ jobs:
           sed -i 's#android:label="[^"]*"#android:label="Smart Shop CCTV"#' "$M"
           sed -i 's#<application #<application android:usesCleartextTraffic="true" #' "$M"
           cat "$M"
+          printf '\norg.gradle.caching=true\norg.gradle.parallel=true\n' >> build_app/android/gradle.properties
+          cat build_app/android/gradle.properties
       - name: Зависимости и проверка кода
         shell: bash
         working-directory: build_app
@@ -59,6 +72,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Выложить APK в релиз
+        if: github.ref == 'refs/heads/cctv-android-apk'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,7 +82,7 @@ jobs:
             --notes "Приложение для телефона. Скачайте Smart-Shop-CCTV.apk и установите." \
             --target "${{ github.sha }}"
       - name: Сохранить журнал сборки
-        if: always()
+        if: always() && github.ref == 'refs/heads/cctv-android-apk'
         shell: bash
         run: |
           mkdir -p /tmp/lg
