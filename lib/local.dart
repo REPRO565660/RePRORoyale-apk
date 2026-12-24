@@ -495,7 +495,7 @@ class _LocalHomeState extends State<LocalHome> {
       const SizedBox(height: 16),
       const Text('Телефон подключается к камерам напрямую. Записи и журнал в этом режиме не ведутся: для них нужна программа на компьютере. Пароли камер хранятся в защищённом хранилище телефона.', style: TextStyle(color: Colors.white70)),
       const SizedBox(height: 16),
-      OutlinedButton.icon(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back), label: const Text('К входу на сервер')),
+      OutlinedButton.icon(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back), label: const Text('К выбору режима')),
     ]);
   }
 

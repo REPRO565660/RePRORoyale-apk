@@ -40,7 +40,7 @@ class CctvApp extends StatelessWidget {
         appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101F33)),
         navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xFF101F33)),
       ),
-      home: const LoginScreen(),
+      home: const StartScreen(),
     );
   }
 }
@@ -50,6 +50,130 @@ String dayText(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
 
 void toast(BuildContext c, String text) {
   ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(text)));
+}
+
+// ===================== Выбор режима =====================
+
+class StartScreen extends StatefulWidget {
+  const StartScreen({super.key});
+
+  @override
+  State<StartScreen> createState() => _StartScreenState();
+}
+
+class _StartScreenState extends State<StartScreen> {
+  String? _last;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _last = p.getString('mode'));
+    });
+  }
+
+  Future<void> _open(String mode) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('mode', mode);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => mode == 'server' ? const LoginScreen() : const LocalHome()));
+    if (mounted) setState(() => _last = mode);
+  }
+
+  void _about() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Smart Shop CCTV'),
+        content: const Text('Версия $kVersion\nАвтор: $kAuthor\n\nПросмотр камер магазина: через программу на компьютере или напрямую с телефона.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть'))],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Icon(Icons.videocam_rounded, size: 64, color: kTeal),
+                const SizedBox(height: 8),
+                const Text('SMART SHOP CCTV', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kTeal)),
+                const SizedBox(height: 4),
+                const Text('Выберите, как подключиться', textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                if (_last != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _open(_last!),
+                      icon: const Icon(Icons.replay),
+                      label: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(_last == 'server' ? 'Продолжить: вход через сервер' : 'Продолжить: автономный режим'),
+                      ),
+                    ),
+                  ),
+                _Choice(
+                  icon: Icons.computer,
+                  title: 'Вход через сервер',
+                  text: 'Программа на компьютере магазина: запись, архив, журнал, роли. Адрес можно не вводить.',
+                  onTap: () => _open('server'),
+                ),
+                const SizedBox(height: 12),
+                _Choice(
+                  icon: Icons.phone_android,
+                  title: 'Автономный режим',
+                  text: 'Без компьютера и без сервера: телефон подключается к камерам напрямую.',
+                  onTap: () => _open('local'),
+                ),
+                const SizedBox(height: 12),
+                TextButton.icon(onPressed: _about, icon: const Icon(Icons.info_outline), label: const Text('О программе')),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Choice extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final VoidCallback onTap;
+  const _Choice({required this.icon, required this.title, required this.text, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Icon(icon, size: 40, color: kTeal),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(text, style: const TextStyle(color: Colors.white70)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 // ===================== Вход =====================
@@ -191,7 +315,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await p.setString('user', _user.text.trim());
       await p.setBool('https', _https);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => HomeScreen(api: api)));
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => HomeScreen(api: api)), (r) => false);
     } on SocketException {
       final cam = <int>[554, 80, 8000, 37777, 443].contains(port);
       if (mounted) {
@@ -224,6 +348,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(title: const Text('Вход через сервер')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -275,12 +400,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Подключиться'),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LocalHome())),
-                    icon: const Icon(Icons.phone_android),
-                    label: const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Без компьютера: камеры напрямую')),
                   ),
                   TextButton(onPressed: _forget, child: const Text('Забыть сервер (сбросить отпечатки)')),
                 ],
@@ -345,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _logout() {
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const StartScreen()), (r) => false);
   }
 
   @override
