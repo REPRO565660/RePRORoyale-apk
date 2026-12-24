@@ -84,7 +84,7 @@ class _StartScreenState extends State<StartScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Smart Shop CCTV'),
+        title: const Text('Smart Shop CCTV test'),
         content: const Text('Версия $kVersion\nАвтор: $kAuthor\n\nПросмотр камер магазина: через программу на компьютере или напрямую с телефона.'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть'))],
       ),
