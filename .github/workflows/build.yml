@@ -2,7 +2,7 @@ name: Сборка APK (Smart Shop CCTV)
 
 on:
   push:
-    branches: [cctv-android-apk, claude/fast-apk-cache]
+    branches: [cctv-android-apk]
   workflow_dispatch:
 
 permissions:
@@ -23,14 +23,15 @@ jobs:
           channel: stable
           cache: true
       # Библиотеки Gradle и готовые результаты задач с прошлых сборок.
-      # Ключ новый на каждый запуск, поэтому берётся и обновляется самый свежий кэш.
+      # Кэш большой (около 1,8 ГБ), поэтому сохраняется заново только при смене зависимостей:
+      # иначе он вытеснит из общего лимита 10 ГБ кэши игры.
       - name: Кэш Gradle
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-cctv-${{ github.run_id }}
+          key: gradle-cctv-${{ hashFiles('pubspec.yaml', '.github/workflows/build.yml') }}
           restore-keys: |
             gradle-cctv-
       - name: Создать проект Android
@@ -72,7 +73,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Выложить APK в релиз
-        if: github.ref == 'refs/heads/cctv-android-apk'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +82,7 @@ jobs:
             --notes "Приложение для телефона. Скачайте Smart-Shop-CCTV.apk и установите." \
             --target "${{ github.sha }}"
       - name: Сохранить журнал сборки
-        if: always() && github.ref == 'refs/heads/cctv-android-apk'
+        if: always()
         shell: bash
         run: |
           mkdir -p /tmp/lg
