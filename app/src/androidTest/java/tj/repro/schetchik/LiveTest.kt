@@ -130,7 +130,7 @@ class LiveTest {
         android.util.Log.i("RESULT", files)
         assertTrue(files, ".mp4" in files && ".xlsx" in files)
         // Маленькое окно: счёт должен идти и поверх другого приложения.
-        tap("Видео"); tap("Видео на весь экран"); shot("10-full"); device.pressBack()
+        tap("Видео"); device.swipe(540, 1900, 540, 900, 20); tap("Видео на весь экран"); shot("10-full"); device.pressBack()
         val seen = people()
         device.pressHome(); Thread.sleep(3000); shot("11-small")
         Thread.sleep(100_000)
