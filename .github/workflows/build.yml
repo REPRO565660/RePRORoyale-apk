@@ -21,6 +21,9 @@ jobs:
       - run: cp app/build/outputs/apk/debug/app-debug.apk schetchik-pro.apk
       - uses: actions/upload-artifact@v4
         with: { name: schetchik-pro, path: schetchik-pro.apk }
+      - name: Выложить APK для скачивания с телефона
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "schetchik-${{ github.run_number }}" schetchik-pro.apk --target "$GITHUB_SHA" --title "Счётчик Pro 1.0, сборка ${{ github.run_number }}" --notes "Люди, коробки, мешки, накладные, тревоги, отчёты" --prerelease --latest=false
 
   proverka:
     name: Проверка с тестовой камерой
@@ -70,13 +73,3 @@ jobs:
           cd shots && git init -q -b schetchik-ekrany && git add -A
           git -c user.name=proverka -c user.email=noreply@github.com commit -qm "Снимки проверки ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" schetchik-ekrany
-
-  release:
-    needs: [apk, proverka]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: schetchik-pro }
-      - name: Выложить APK для скачивания с телефона
-        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
-        run: gh release create "schetchik-${{ github.run_number }}" schetchik-pro.apk --target "$GITHUB_SHA" --title "Счётчик Pro 1.0, сборка ${{ github.run_number }}" --notes "Люди, коробки, мешки, накладные, тревоги, отчёты" --latest=false
