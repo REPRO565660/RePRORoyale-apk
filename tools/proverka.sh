@@ -5,7 +5,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 adb shell am instrument -w tj.repro.schetchik.test/androidx.test.runner.AndroidJUnitRunner | tee shots/result.txt
-adb logcat -d | grep -E "RESULT|AndroidRuntime|FATAL|ExoPlayer|MediaPipe|tflite" | tail -150 > shots/log.txt
+adb logcat -d | grep -E "RESULT|Schetchik|AndroidRuntime|FATAL|ExoPlayer|MediaPipe|tflite" | tail -150 > shots/log.txt
 grep RESULT shots/log.txt
 for f in $(adb shell ls /sdcard/Pictures | tr -d '\r' | grep png); do adb pull "/sdcard/Pictures/$f" shots/ > /dev/null; done
 ls -la shots; docker logs cam 2>&1 | tail -20

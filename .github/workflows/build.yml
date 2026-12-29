@@ -1,6 +1,7 @@
 name: Сборка APK
 on:
   push:
+    branches: [schetchik-pro]
   workflow_dispatch:
 permissions:
   contents: write
@@ -61,6 +62,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: ekrany, path: shots }
+      - name: Снимки экранов в отдельную ветку
+        if: always()
+        run: |
+          cd shots && git init -q -b schetchik-ekrany && git add -A
+          git -c user.name=proverka -c user.email=noreply@github.com commit -qm "Снимки проверки ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" schetchik-ekrany
 
   release:
     needs: [apk, proverka]

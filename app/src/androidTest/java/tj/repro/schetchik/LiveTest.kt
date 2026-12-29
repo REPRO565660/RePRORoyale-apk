@@ -34,7 +34,7 @@ class LiveTest {
         tools.targetContext.startActivity(Intent(tools.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
         assertTrue("Видео не пошло", device.wait(Until.hasObject(By.text("Видео идёт")), 60_000))
-        Thread.sleep(15_000); shot("1-video-white")
+        Thread.sleep(15_000); shot("1-video-white"); repeat(3) { Thread.sleep(3000); shot("1-video-$it") }
         Thread.sleep(75_000)
         val smart = people()
         println("RESULT smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")

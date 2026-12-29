@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.TextureView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,7 +58,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
             if (options.overhead) motion = MotionDetector(W, H, 0.035f - 0.03f * options.sensitivity)
             else runCatching {
                 people = detector(BaseOptions.builder().setModelAssetPath("efficientdet_lite0.tflite").build(), score, listOf("person"))
-            }.onFailure { warning = "Не удалось запустить распознавание людей" }
+            }.onFailure { warning = "Не удалось запустить распознавание людей"; Log.e("Schetchik", "Модель людей", it) }
         }
         val file = modelFile(context)
         if (options.modelName.isNotEmpty() && file.exists()) runCatching {
@@ -134,7 +135,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
                 val bitmap = frame?.takeIf { it.height == height }
                     ?: Bitmap.createBitmap(640, height, Bitmap.Config.ARGB_8888).also { frame = it }
                 view.getBitmap(bitmap)
-                val found = withContext(worker) { runCatching { find(bitmap) }.getOrDefault(emptyList()) }
+                val found = withContext(worker) { runCatching { find(bitmap) }.onFailure { Log.e("Schetchik", "Ошибка распознавания", it) }.getOrDefault(emptyList()) }
                 val seen = mutableListOf<Mark>()
                 for ((kind, tracker) in trackers) {
                     val boxes = found.filter { it.first == kind }.map { it.second }
