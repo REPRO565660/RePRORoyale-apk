@@ -1,0 +1,4 @@
+PySide6-Essentials==6.12.1
+mediapipe==1.5.0
+opencv-contrib-python==5.1.0.95
+openpyxl==3.1.5

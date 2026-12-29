@@ -1,0 +1,70 @@
+name: Сборка для Windows
+on:
+  push:
+    branches: [schetchik-pc]
+permissions:
+  contents: write
+env:
+  MODEL: https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+  VIDEO: https://raw.githubusercontent.com/opencv/opencv/4.x/samples/data/vtest.avi
+  QT_QPA_PLATFORM: offscreen
+  PYTHONUTF8: '1'
+jobs:
+  camera:
+    name: Проверка с тестовой камерой
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgl1 libgles2 libxkbcommon0 libdbus-1-3 libfontconfig1 libportaudio2 fonts-dejavu
+          pip install -q -r requirements.txt pytest
+          mkdir -p assets && curl -fsSL "$MODEL" -o assets/efficientdet_lite0.tflite && curl -fsSL "$VIDEO" -o /tmp/people.avi
+          cat > /tmp/mediamtx.yml <<'Y'
+          rtspAuthMethods: [digest]
+          authInternalUsers:
+            - { user: any, pass: '', ips: ['127.0.0.1', '::1'], permissions: [{ action: publish }] }
+            - { user: admin, pass: 'Test#1234', permissions: [{ action: read }] }
+          paths: { all_others: {} }
+          Y
+          docker run -d --name cam --network host -v /tmp/mediamtx.yml:/mediamtx.yml bluenviron/mediamtx:1.9.3; sleep 3
+          nohup ffmpeg -re -stream_loop -1 -i /tmp/people.avi -an -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 10 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/cam > /tmp/ffmpeg.log 2>&1 &
+          sleep 4
+      - run: PEOPLE=/tmp/people.avi RTSP=1 python -m pytest -q -s tests
+      - if: always()
+        run: docker logs cam | tail -30
+      - name: Снимки экранов в отдельную ветку
+        if: always()
+        run: |
+          mkdir -p shots; cd shots && git init -q -b schetchik-ekrany && git add -A
+          git -c user.name=proverka -c user.email=noreply@github.com commit -qm "Снимки ПК ${{ github.run_number }}" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" schetchik-ekrany
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip }
+      - run: |
+          pip install -q -r requirements.txt pytest pyinstaller
+          mkdir -p assets && curl -fsSL "$MODEL" -o assets/efficientdet_lite0.tflite && curl -fsSL "$VIDEO" -o people.avi
+      - run: PEOPLE=people.avi python -m pytest -q -s tests
+      - run: |
+          python tools/icon.py
+          pyinstaller --noconfirm --windowed --name SchetchikPro --icon build/app.ico --paths src --add-data "assets/efficientdet_lite0.tflite;assets" --collect-all mediapipe --exclude-module tkinter --exclude-module pytest src/main.py 2>&1 | tail -5
+          du -sh dist/SchetchikPro
+      - run: |
+          (command -v iscc || ls "/c/Program Files (x86)/Inno Setup 6/ISCC.exe") || choco install innosetup -y --no-progress
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Q setup.iss
+          ls -la dist
+      - name: Установить и проверить
+        run: |
+          MSYS_NO_PATHCONV=1 dist/SchetchikPro-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES "/DIR=C:\Schetchik"
+          python tools/smoke.py "C:/Schetchik/SchetchikPro.exe" people.avi
+      - uses: actions/upload-artifact@v4
+        with: { name: SchetchikPro-Setup, path: dist/SchetchikPro-Setup.exe }
+      - name: Выложить установщик
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "schetchik-pc-${{ github.run_number }}" dist/SchetchikPro-Setup.exe --target "$GITHUB_SHA" --title "Счётчик Pro для ПК 1.0, сборка ${{ github.run_number }}" --notes "Windows 10 и 11, 64 бита" --prerelease --latest=false

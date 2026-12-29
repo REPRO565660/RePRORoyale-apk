@@ -1,0 +1,7 @@
+.v/
+__pycache__/
+*.tflite
+shots/
+build/
+dist/
+.pytest_cache/
