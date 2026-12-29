@@ -47,7 +47,7 @@ jobs:
           sleep 3
           nohup ffmpeg -re -stream_loop -1 -i /tmp/people.avi -an -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 10 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/cam > /tmp/ffmpeg.log 2>&1 &
           sleep 5; docker logs cam; tail -3 /tmp/ffmpeg.log
-      - run: gradle --no-daemon -Pemulator assembleDebug assembleDebugAndroidTest
+      - run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm

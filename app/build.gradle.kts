@@ -15,8 +15,7 @@ android {
         versionCode = 2
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Телефонам нужны ARM-библиотеки, эмулятору для проверки x86_64.
-        ndk { abiFilters += if (project.hasProperty("emulator")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {
         // Постоянный тестовый ключ: новая сборка ставится поверх старой.
