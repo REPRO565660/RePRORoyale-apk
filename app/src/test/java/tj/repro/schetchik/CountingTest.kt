@@ -1,0 +1,74 @@
+package tj.repro.schetchik
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class CountingTest {
+    private val line = GateLine()
+    private fun man(x: Float, y: Float) = Box(x - 0.05f, y - 0.1f, x + 0.05f, y + 0.1f)
+
+    /** Прогоняет кадры по 100 мс и возвращает (вышли, вошли). */
+    private fun run(frames: Int, line: GateLine = this.line, at: (Int) -> List<Box>): Pair<Int, Int> {
+        val t = Tracker(feet = false)
+        val all = (0 until frames).flatMap { t.update(at(it), it * 100L, line, 1.78f) }
+        return all.count { it.out } to all.count { !it.out }
+    }
+
+    @Test fun walksOutAndIn() {
+        assertEquals(1 to 0, run(20) { listOf(man(0.5f, 0.1f + it * 0.04f)) })
+        assertEquals(0 to 1, run(20) { listOf(man(0.5f, 0.9f - it * 0.04f)) })
+        assertEquals(0 to 1, run(20, line.copy(flipped = true)) { listOf(man(0.5f, 0.1f + it * 0.04f)) })
+    }
+
+    @Test fun standingOnLineIsNotCounted() =
+        assertEquals(0 to 0, run(100) { listOf(man(0.5f, 0.5f + if (it % 2 == 0) 0.02f else -0.02f)) })
+
+    @Test fun twoPeopleMeet() = assertEquals(1 to 1, run(20) {
+        listOf(man(0.35f, 0.1f + it * 0.04f), man(0.65f, 0.9f - it * 0.04f))
+    })
+
+    @Test fun fiveInARow() = assertEquals(5 to 0, run(60) { f ->
+        (0 until 5).map { man(0.5f, -0.2f - it * 0.25f + f * 0.04f) }.filter { it.cy in 0f..1f }
+    })
+
+    @Test fun passesBesideTheDoor() = assertEquals(0 to 0, run(20, GateLine(0.4f, 0.5f, 0.6f, 0.5f)) {
+        listOf(man(0.85f, 0.1f + it * 0.04f))
+    })
+
+    @Test fun shortLossIsForgiven() = assertEquals(1 to 0, run(20) {
+        if (it in 9..12) emptyList() else listOf(man(0.5f, 0.1f + it * 0.04f))
+    })
+
+    @Test fun motionFindsWalkerAndSurvivesLight() {
+        val w = 96; val h = 54
+        val m = MotionDetector(w, h)
+        val t = Tracker(feet = false)
+        val out = mutableListOf<Crossing>()
+        for (f in 0 until 60) {
+            val light = if (f >= 50) 120 else 0
+            val y0 = (f - 10) * 2
+            val gray = IntArray(w * h) { i ->
+                val x = i % w; val y = i / w
+                (if (f in 10..40 && x in 40..52 && y in y0..y0 + 12) 200 else 80 + (i * 7 + f) % 5) .plus(light).coerceAtMost(255)
+            }
+            out += t.update(m.process(gray), f * 100L, line, 1.78f)
+        }
+        assertEquals(1, out.size)
+        assertTrue(out[0].out)
+    }
+
+    @Test fun labelsAndHours() {
+        assertEquals(Kind.BOX, kindOfLabel("Cardboard box"))
+        assertEquals(Kind.SACK, kindOfLabel("мешок"))
+        assertNull(kindOfLabel("person"))
+        assertTrue(isWorkHour(9, 8, 20)); assertFalse(isWorkHour(20, 8, 20))
+        assertTrue(isWorkHour(1, 20, 4)); assertFalse(isWorkHour(12, 20, 4))
+    }
+
+    @Test fun excelFileIsWritten() {
+        val f = java.io.File.createTempFile("report", ".xlsx")
+        f.outputStream().use { Xlsx.write(it, listOf(Xlsx.Sheet("По дням", listOf(listOf("Дата", "Люди"), listOf("30.12 <&>", 5)), listOf(14, 10)))) }
+        assertTrue(f.length() > 500)
+        println("xlsx " + f.path)
+    }
+}

@@ -1,0 +1,75 @@
+package tj.repro.schetchik
+
+import android.content.Intent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+/** Полная проверка: приложение подключается к тестовой камере и считает прохожих на записи. */
+@RunWith(AndroidJUnit4::class)
+class LiveTest {
+    private val tools = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(tools)
+    private val core = Core.get(tools.targetContext)
+
+    private fun shot(name: String) { device.waitForIdle(); Thread.sleep(700); device.executeShellCommand("screencap -p /sdcard/Pictures/$name.png") }
+    private fun tap(text: String) { val b = device.wait(Until.findObject(By.text(text)), 8000); assertNotNull(text, b); b.click(); Thread.sleep(800) }
+    private fun set(edit: (Options) -> Options) = tools.runOnMainSync { core.store.change(edit) }
+    private fun people() = core.db.today(Kind.PERSON, true) + core.db.today(Kind.PERSON, false)
+
+    @Test fun everything() {
+        tools.uiAutomation.grantRuntimePermission(tools.targetContext.packageName, "android.permission.POST_NOTIFICATIONS")
+        tools.runOnMainSync {
+            core.store.saveCamera(CameraConfig("10.0.2.2", 8554, "admin", "Test#1234", customPath = "cam"))
+            core.store.change { it.copy(theme = 1, line = GateLine(0.5f, 0.05f, 0.5f, 0.98f), collect = true) }
+        }
+        tools.targetContext.startActivity(Intent(tools.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+        assertTrue("Видео не пошло", device.wait(Until.hasObject(By.text("Видео идёт")), 60_000))
+        Thread.sleep(15_000); shot("1-video-white")
+        Thread.sleep(75_000)
+        val smart = people()
+        println("RESULT smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")
+        android.util.Log.i("RESULT", "smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")
+        assertTrue("Люди не посчитаны", smart > 0)
+
+        // Подсчёт должен идти и на другой вкладке, в режиме «Строго вниз».
+        set { it.copy(overhead = true) }
+        tap("Груз")
+        Thread.sleep(80_000)
+        android.util.Log.i("RESULT", "motion=${people() - smart} frames=${framesDir(core.context).list()?.size}")
+        assertTrue("На другой вкладке счёт остановился", people() > smart)
+
+        val id = core.db.addInvoice("Накладная 118", 1, 0)
+        set { it.copy(activeInvoice = id) }
+        val plus = device.wait(Until.findObjects(By.text("Вывоз +1")), 5000)
+        plus[0].click(); Thread.sleep(600)
+        device.findObjects(By.text("Вывоз +1"))[0].click(); Thread.sleep(1500)
+        assertEquals(2, core.db.shipped(id, Kind.BOX))
+        val cargo = core.db.events(LocalDate.now(), LocalDate.now(), Kind.BOX)
+        assertTrue("Нет фото груза", cargo.all { it.photo != null && core.photoFile(it.photo!!).length() > 1000 })
+        assertTrue("Людей фотографировать нельзя", core.db.events(LocalDate.now(), LocalDate.now(), Kind.PERSON).none { it.photo != null })
+        shot("2-cargo-white")
+        set { it.copy(theme = 2) }
+        shot("3-cargo-black")
+        tap("Отчёты"); shot("4-report-black")
+        tap("Настройки"); shot("5-settings-black")
+        tap("Видео"); shot("6-video-black")
+        tap("Настроить линию"); shot("7-line-black")
+        set { it.copy(theme = 1) }
+        tap("Отчёты"); shot("8-report-white")
+
+        assertTrue(Export.excel(core, LocalDate.now().minusDays(6), LocalDate.now()).length() > 1000)
+        assertTrue(Export.pdf(core, LocalDate.now().minusDays(40), LocalDate.now()).length() > 1000)
+        assertTrue(Export.frames(core.context).length() > 1000)
+        device.openNotification(); Thread.sleep(1500); shot("9-alarm")
+    }
+}

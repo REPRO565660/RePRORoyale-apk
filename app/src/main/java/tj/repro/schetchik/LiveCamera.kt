@@ -3,6 +3,7 @@ package tj.repro.schetchik
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,11 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
         private set
     var size by mutableStateOf("")
         private set
+    var aspect by mutableStateOf(16f / 9f)
+        private set
+    /** Когда пропало видео. Ноль: видео есть. */
+    var lostSince = 0L
+        private set
     var willRetry by mutableStateOf(true)
         private set
     var drops by mutableStateOf(0)
@@ -50,6 +56,7 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
                 link = Link.LIVE
                 message = ""
                 attempts = 0
+                lostSince = 0L
             } else if (state == Player.STATE_ENDED && running) {
                 lost("Камера закончила передачу видео.")
             }
@@ -62,7 +69,10 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
-            if (videoSize.width > 0) size = "${videoSize.width}×${videoSize.height}"
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                size = "${videoSize.width}×${videoSize.height}"
+                aspect = (videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height).coerceIn(0.5f, 3f)
+            }
         }
     }
 
@@ -96,6 +106,8 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
     fun stop() {
         running = false
         handler.removeCallbacksAndMessages(null)
+        link = Link.CONNECTING
+        lostSince = 0L
         player.stop()
     }
 
@@ -129,6 +141,7 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
     private fun lost(reason: String, retry: Boolean = true) {
         if (!running) return
         if (link == Link.LIVE) drops++
+        if (lostSince == 0L) lostSince = SystemClock.elapsedRealtime()
         link = Link.LOST
         message = reason
         willRetry = retry
