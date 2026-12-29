@@ -31,6 +31,7 @@ jobs:
           docker run -d --name cam --network host -v /tmp/mediamtx.yml:/mediamtx.yml bluenviron/mediamtx:1.9.3; sleep 3
           nohup ffmpeg -re -stream_loop -1 -i /tmp/people.avi -an -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 10 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/cam > /tmp/ffmpeg.log 2>&1 &
           sleep 4
+      - run: python tools/measure.py /tmp/people.avi
       - run: PEOPLE=/tmp/people.avi RTSP=1 python -m pytest -q -s tests
       - if: always()
         run: docker logs cam | tail -30
@@ -50,6 +51,7 @@ jobs:
       - run: |
           pip install -q -r requirements.txt pytest pyinstaller
           mkdir -p assets && curl -fsSL "$MODEL" -o assets/efficientdet_lite0.tflite && curl -fsSL "$VIDEO" -o people.avi
+      - run: python tools/measure.py people.avi
       - run: PEOPLE=people.avi python -m pytest -q -s tests
       - run: |
           python tools/icon.py

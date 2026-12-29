@@ -6,6 +6,7 @@ import socket
 import sys
 import threading
 import time
+import types
 from collections import deque
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -75,6 +76,8 @@ def probe(cam, timeout=6):
 
 class Detector:
     def __init__(self, model, score, only=None):
+        # Звук нам не нужен. Без заглушки библиотека не запускается на компьютере без звуковой карты.
+        sys.modules.setdefault("sounddevice", types.ModuleType("sounddevice"))
         from mediapipe.tasks.python import BaseOptions, vision
         import mediapipe as mp
         self.mp = mp
