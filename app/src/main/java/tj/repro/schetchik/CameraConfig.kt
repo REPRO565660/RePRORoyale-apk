@@ -10,6 +10,11 @@ data class CameraConfig(
     val lightStream: Boolean = true,
     /** Свой путь для камер других марок. Пусто: путь Hikvision. */
     val customPath: String = "",
+    val name: String = "Камера 1",
+    /** Запись для проверки вместо камеры. */
+    val file: String = "",
+    val line: GateLine = GateLine(),
+    val overhead: Boolean = false,
 ) {
     val path: String
         get() = customPath.trim().trimStart('/').ifEmpty {
@@ -22,10 +27,11 @@ data class CameraConfig(
     }
 
     /** Адрес для показа на экране: пароля в нём нет. */
-    fun safeUrl(): String = "rtsp://${host.trim()}:$port/$path"
+    fun safeUrl(): String = if (file.isNotEmpty()) "Записанное видео" else "rtsp://${host.trim()}:$port/$path"
 
     /** Текст ошибки или null, если всё заполнено верно. */
     fun problem(): String? = when {
+        file.isNotEmpty() -> null
         host.isBlank() -> "Введите IP-адрес камеры"
         !HOST.matches(host.trim()) -> "В поле IP нужен только адрес, например 192.168.1.64"
         port !in 1..65535 -> "Порт должен быть от 1 до 65535"

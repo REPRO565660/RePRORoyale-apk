@@ -2,6 +2,8 @@ package tj.repro.schetchik
 
 import android.graphics.BitmapFactory
 import android.view.TextureView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +42,14 @@ fun CargoScreen(core: Core, texture: () -> TextureView?) = Page("Груз") {
     core.db.version
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Event?>(null) }
+    var loaded by remember { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) loaded = runCatching {
+            val list = core.context.contentResolver.openInputStream(uri)!!.use { XlsxReader.invoices(XlsxReader.rows(it)) }
+            list.forEach { (t, b, s) -> core.db.addInvoice(t, b, s) }
+            if (list.isEmpty()) "Накладных не нашла. Нужны столбцы: товар, коробки, мешки" else "Загружено накладных: ${list.size}. Выберите нужную"
+        }.getOrDefault("Не удалось прочитать файл. Нужен Excel в формате .xlsx")
+    }
     val active = core.db.invoice(core.store.options.activeInvoice)
 
     fun add(kind: Kind, out: Boolean) = core.record(kind, out, 1, false, texture()?.takeIf { it.isAvailable }?.getBitmap(640, 360))
@@ -87,11 +97,16 @@ fun CargoScreen(core: Core, texture: () -> TextureView?) = Page("Груз") {
                 Label("Выбрать", 15, p.blue)
             }
         }
-        Action("Новая накладная", Modifier.fillMaxWidth(), main = active == null) { creating = true }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Action("Новая", Modifier.weight(1f), main = active == null) { creating = true }
+            Action("Из Excel", Modifier.weight(1f)) { pick.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }
+        }
+        if (loaded.isNotEmpty()) Note(loaded)
     }
 
     var day by remember { mutableStateOf(LocalDate.now()) }
     var filter by remember { mutableIntStateOf(0) }
+    var search by remember { mutableStateOf("") }
     val kinds = listOf(null, Kind.BOX, Kind.SACK, Kind.PERSON)
     Panel("Журнал") {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,7 +115,10 @@ fun CargoScreen(core: Core, texture: () -> TextureView?) = Page("Груз") {
             Action("›") { if (day < LocalDate.now()) day = day.plusDays(1) }
         }
         Choice(listOf("Всё", "Коробки", "Мешки", "Люди"), filter) { filter = it }
-        val events = core.db.events(day, day, kinds[filter], 60)
+        Input("Поиск: накладная, камера, время", search) { search = it }
+        val s = search.trim().lowercase()
+        val events = core.db.events(day, day, kinds[filter], if (s.isEmpty()) 60 else 5000)
+            .filter { s.isEmpty() || s in "${it.title} ${it.camera} ${it.at.format(clock)}".lowercase() }.take(60)
         if (events.isEmpty()) Note("Записей нет")
         events.forEach { e -> EventRow(core, e) { editing = e } }
         if (events.size == 60) Note("Показаны последние 60 записей. Полный журнал есть в файле Excel.")
@@ -127,7 +145,7 @@ private fun EventRow(core: Core, e: Event, onClick: () -> Unit) = Row(
     else Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(e.kind.color))
     Column(Modifier.weight(1f)) {
         Label("${e.kind.title}, ${if (e.out) "наружу" else "внутрь"}")
-        Note(e.at.format(clock) + (if (e.auto) ", камера" else ", вручную") + if (e.edited) ", исправлено" else "")
+        Note(e.at.format(clock) + (if (e.auto) ", ${e.camera.ifEmpty { "камера" }}" else ", вручную") + (if (e.title.isNotEmpty()) ", ${e.title}" else "") + if (e.edited) ", исправлено" else "")
     }
     Label("${e.qty}", 20, if (e.qty == 0) p.sub else p.text, bold = true)
 }

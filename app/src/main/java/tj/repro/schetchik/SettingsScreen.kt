@@ -12,9 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ fun SettingsScreen(core: Core, texture: () -> TextureView?, onSaved: () -> Unit)
 private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) = Page("Настройки") {
     val p = LocalPalette.current
     val o = core.store.options
+    val cam = core.store.camera
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -57,9 +60,9 @@ private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) =
     Panel("Подсчёт") {
         Toggle("Считать людей", on = o.countPeople) { v -> core.store.change { it.copy(countPeople = v) } }
         Label("Как смотрит камера")
-        Choice(listOf("Под углом", "Строго вниз"), if (o.overhead) 1 else 0) { i -> core.store.change { it.copy(overhead = i == 1) } }
+        Choice(listOf("Под углом", "Строго вниз"), if (cam.overhead) 1 else 0) { i -> core.store.saveCamera(cam.copy(overhead = i == 1)) }
         Note(
-            if (o.overhead) "Приложение считает всё, что движется через линию. Груз и тележки тоже могут попасть в счёт людей."
+            if (cam.overhead) "Приложение считает всё, что движется через линию. Груз и тележки тоже могут попасть в счёт людей."
             else "Приложение узнаёт человека по фигуре. Так точнее, люди должны быть видны в полный рост.",
         )
         var level by remember { mutableFloatStateOf(o.sensitivity) }
@@ -80,7 +83,8 @@ private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) =
             Input("Открытие, час", "${o.workFrom}", KeyboardType.Number, modifier = Modifier.weight(1f)) { s -> core.store.change { it.copy(workFrom = (s.filter(Char::isDigit).takeLast(2).toIntOrNull() ?: 0).coerceIn(0, 23)) } }
             Input("Закрытие, час", "${o.workTo}", KeyboardType.Number, modifier = Modifier.weight(1f)) { s -> core.store.change { it.copy(workTo = (s.filter(Char::isDigit).takeLast(2).toIntOrNull() ?: 0).coerceIn(0, 23)) } }
         }
-        Action("Проверить уведомление", Modifier.fillMaxWidth()) { needNotifications(true); core.alarm("Проверка", "Уведомления работают") }
+        Toggle("Видео тревоги", "10 секунд до и 5 после, сохраняется в Галерею. На видео могут быть люди", o.clips) { v -> core.store.change { it.copy(clips = v) } }
+        Action("Проверить уведомление", Modifier.fillMaxWidth()) { needNotifications(true); core.alarm("Проверка", "Уведомления работают", clip = true) }
     }
 
     Panel("WhatsApp") {
@@ -96,6 +100,35 @@ private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) =
             status = if (o.whatsapp.isEmpty()) "Введите номер полностью, вместе с кодом страны" else ""
             if (o.whatsapp.isNotEmpty()) runCatching { context.startActivity(WhatsApp.intent(o.whatsapp, "Проверка: Счётчик Pro подключён")) }
                 .onFailure { status = "Не удалось открыть WhatsApp" }
+        }
+        if (status.isNotEmpty()) Note(status)
+    }
+
+    Panel("Работа и просмотр") {
+        Toggle("Маленькое окно", "Подсчёт продолжается, когда открыто другое приложение", o.pip) { v -> core.store.change { it.copy(pip = v) } }
+        Toggle("Показывать счёт другому телефону", "В той же сети Wi-Fi, только цифры", o.web) { v -> core.store.change { it.copy(web = v) }; core.serve() }
+        if (o.web) SelectionContainer { Label(core.webProblem.ifEmpty { WebView.address()?.let { "Откройте в браузере:\nhttp://$it:${WebView.PORT}/?k=${o.webKey}" } ?: "Нет подключения к Wi-Fi" }, 15) }
+    }
+
+    Panel("Данные") {
+        var status by remember { mutableStateOf("") }
+        var chosen by remember { mutableStateOf<Uri?>(null) }
+        val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen = it }
+        fun work(text: String, action: () -> Unit) { status = "Подождите…"; scope.launch { status = runCatching { withContext(Dispatchers.IO) { action() }; text }.getOrElse { if (it is IllegalArgumentException) it.message.orEmpty() else "Не получилось. Данные не изменены" } } }
+        Toggle("Отчёт Excel за каждый день", "Сохраняется в Загрузки, папка SchetchikPro", o.dailyReport) { v -> core.store.change { it.copy(dailyReport = v) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Action("Создать копию", Modifier.weight(1f)) {
+                status = "Подождите…"
+                scope.launch { runCatching { withContext(Dispatchers.IO) { Export.backup(core) } }.onSuccess { status = ""; Export.share(context, it) }.onFailure { status = "Не удалось создать копию" } }
+            }
+            Action("Восстановить", Modifier.weight(1f)) { pick.launch(arrayOf("application/zip", "application/octet-stream")) }
+        }
+        chosen?.let { uri ->
+            Label("Журнал и накладные будут заменены данными из копии.", color = p.red)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Action("Отмена", Modifier.weight(1f)) { chosen = null }
+                Action("Заменить", Modifier.weight(1f), main = true) { chosen = null; work("Данные восстановлены") { Export.restore(core, uri) } }
+            }
         }
         if (status.isNotEmpty()) Note(status)
     }
@@ -121,7 +154,7 @@ private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) =
     }
 
     Panel("О программе") {
-        Label("Счётчик Pro 1.2", bold = true)
+        Label("Счётчик Pro 1.3", bold = true)
         Label("Автор: REPRO5656", color = p.blue)
         Note("Считает людей, коробки и мешки. Лица не распознаёт, людей не фотографирует.")
         Note("Использует MediaPipe, EfficientDet-Lite0 и AndroidX, лицензия Apache 2.0.")
@@ -129,31 +162,62 @@ private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) =
 }
 
 @Composable
-private fun CameraPanel(core: Core, onSaved: () -> Unit) = Panel("Камера") {
+private fun CameraPanel(core: Core, onSaved: () -> Unit) = Panel("Камеры") {
     val p = LocalPalette.current
-    val start = core.store.camera
-    var host by remember { mutableStateOf(start.host) }
-    var port by remember { mutableStateOf("${start.port}") }
-    var user by remember { mutableStateOf(start.user) }
-    var password by remember { mutableStateOf(start.password) }
-    var channel by remember { mutableStateOf("${start.channel}") }
-    var light by remember { mutableStateOf(start.lightStream) }
-    var path by remember { mutableStateOf(start.customPath) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Input("IP-адрес, например 192.168.1.64", host, KeyboardType.Uri) { host = it }
-    Input("Логин", user, KeyboardType.Ascii) { user = it }
-    Input("Пароль", password, KeyboardType.Password, hidden = true) { password = it }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Input("Порт", port, KeyboardType.Number, modifier = Modifier.weight(1f)) { port = it }
-        Input("Канал", channel, KeyboardType.Number, modifier = Modifier.weight(1f)) { channel = it }
+    val store = core.store
+    val context = LocalContext.current
+    var adding by remember { mutableStateOf(store.cameras.isEmpty()) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            store.addCamera(CameraConfig(name = "Проверка", file = "$uri"))
+            onSaved()
+        }
     }
-    Toggle("Облегчённое видео", "Меньше нагрузка на Wi-Fi и телефон", light) { light = it }
-    Input("Свой путь, если не Hikvision", path, KeyboardType.Uri) { path = it }
-    error?.let { Label(it, color = p.red) }
-    Action("Сохранить и открыть видео", Modifier.fillMaxWidth(), main = true) {
-        val next = CameraConfig(host.trim(), port.trim().toIntOrNull() ?: 0, user.trim(), password, channel.trim().toIntOrNull() ?: 0, light, path.trim())
-        error = next.problem()
-        if (error == null) { core.store.saveCamera(next); onSaved() }
+    if (store.cameras.isNotEmpty() && !adding) {
+        if (store.cameras.size > 1) Choice(store.cameras.map { it.name }, store.active) { store.choose(it) }
+        if (store.cameras.size < 4) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Action("Добавить камеру", Modifier.weight(1f)) { adding = true }
+            Action("Проверить на записи", Modifier.weight(1f)) { pick.launch(arrayOf("video/*")) }
+        }
+    }
+    key(adding, store.active, store.cameras.size) {
+        val start = if (adding) CameraConfig(name = "Камера ${store.cameras.size + 1}") else store.camera
+        var name by remember { mutableStateOf(start.name) }
+        var host by remember { mutableStateOf(start.host) }
+        var port by remember { mutableStateOf("${start.port}") }
+        var user by remember { mutableStateOf(start.user) }
+        var password by remember { mutableStateOf(start.password) }
+        var channel by remember { mutableStateOf("${start.channel}") }
+        var light by remember { mutableStateOf(start.lightStream) }
+        var path by remember { mutableStateOf(start.customPath) }
+        var error by remember { mutableStateOf<String?>(null) }
+        Input("Название", name) { name = it.take(16) }
+        if (start.file.isEmpty()) {
+            Input("IP-адрес, например 192.168.1.64", host, KeyboardType.Uri) { host = it }
+            Input("Логин", user, KeyboardType.Ascii) { user = it }
+            Input("Пароль", password, KeyboardType.Password, hidden = true) { password = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Input("Порт", port, KeyboardType.Number, modifier = Modifier.weight(1f)) { port = it }
+                Input("Канал", channel, KeyboardType.Number, modifier = Modifier.weight(1f)) { channel = it }
+            }
+            Toggle("Облегчённое видео", "Меньше нагрузка на Wi-Fi и телефон", light) { light = it }
+            Input("Свой путь, если не Hikvision", path, KeyboardType.Uri) { path = it }
+        } else Note("Запись повторяется по кругу, счёт с неё попадает в журнал. После проверки удалите её.")
+        error?.let { Label(it, color = p.red) }
+        Action("Сохранить и открыть видео", Modifier.fillMaxWidth(), main = true) {
+            val next = start.copy(
+                name = name.trim().ifEmpty { "Камера" }, host = host.trim(), port = port.trim().toIntOrNull() ?: 0, user = user.trim(), password = password,
+                channel = channel.trim().toIntOrNull() ?: 0, lightStream = light, customPath = path.trim(),
+            )
+            error = next.problem()
+            if (error == null) { if (adding) store.addCamera(next) else store.saveCamera(next); adding = false; onSaved() }
+        }
+        if (adding && store.cameras.isNotEmpty()) Action("Отмена", Modifier.fillMaxWidth()) { adding = false }
+        if (!adding) {
+            var sure by remember { mutableStateOf(false) }
+            Action(if (sure) "Точно удалить «${start.name}»?" else "Удалить камеру", Modifier.fillMaxWidth(), color = p.red) { if (sure) { store.removeCamera(); adding = store.cameras.isEmpty() } else sure = true }
+        }
     }
 }
 

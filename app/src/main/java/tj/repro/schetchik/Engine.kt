@@ -18,6 +18,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.nio.channels.FileChannel
@@ -29,7 +30,7 @@ fun modelFile(context: Context) = File(context.filesDir, "cargo.tflite")
 fun framesDir(context: Context) = File(context.filesDir, "frames").apply { mkdirs() }
 
 /** Берёт кадры с экрана видео, находит людей и груз, считает переходы через линию. */
-class Engine(private val core: Core, private val camera: LiveCamera, private val options: Options) {
+class Engine(private val core: Core, private val camera: LiveCamera, private val options: Options, private val overhead: Boolean, private val line: GateLine) {
     var marks by mutableStateOf<List<Mark>>(emptyList())
         private set
     var fps by mutableIntStateOf(0)
@@ -44,6 +45,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
     private val collector = MotionDetector(W, H, 0.005f)
     private val trackers = Kind.entries.associateWith { Tracker() }
     private var lastFrameSaved = 0L
+    private var lastClipFrame = 0L
 
     private fun detector(base: BaseOptions, score: Float, only: List<String>?): ObjectDetector {
         val o = ObjectDetector.ObjectDetectorOptions.builder()
@@ -55,7 +57,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
     private fun open() {
         val score = 0.55f - 0.45f * options.sensitivity
         if (options.countPeople) {
-            if (options.overhead) motion = MotionDetector(W, H, 0.035f - 0.03f * options.sensitivity)
+            if (overhead) motion = MotionDetector(W, H, 0.035f - 0.03f * options.sensitivity)
             else runCatching {
                 people = detector(BaseOptions.builder().setModelAssetPath("efficientdet_lite0.tflite").build(), score, listOf("person"))
             }.onFailure { warning = "Не удалось запустить распознавание людей"; Log.e("Schetchik", "Модель людей", it) }
@@ -87,6 +89,11 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
 
     private fun find(frame: Bitmap): List<Pair<Kind, Box>> {
         val result = mutableListOf<Pair<Kind, Box>>()
+        val time = SystemClock.elapsedRealtime()
+        if (options.clips && time - lastClipFrame > 190) {
+            lastClipFrame = time
+            core.clips.add(time, ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray())
+        }
         val w = frame.width.toFloat()
         val h = frame.height.toFloat()
         fun ask(d: ObjectDetector, kindOf: (String) -> Kind?) {
@@ -119,6 +126,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
         val power = context.getSystemService(PowerManager::class.java)
         var frame: Bitmap? = null
         try {
+            core.clips.clear()
             withContext(worker) { open() }
             var speed = 0f
             while (true) {
@@ -139,7 +147,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
                 val seen = mutableListOf<Mark>()
                 for ((kind, tracker) in trackers) {
                     val boxes = found.filter { it.first == kind }.map { it.second }
-                    val crossings = tracker.update(boxes, started, options.line, camera.aspect)
+                    val crossings = tracker.update(boxes, started, line, camera.aspect)
                     tracker.visible.forEach { seen += Mark(kind, it.first, it.second) }
                     crossings.forEach { core.record(kind, it.out, 1, true, bitmap) }
                 }

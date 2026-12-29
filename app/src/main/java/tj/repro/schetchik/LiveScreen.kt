@@ -8,10 +8,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -20,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -37,7 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.hypot
 
 @Composable
-fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (TextureView?) -> Unit, openSettings: () -> Unit) = Page("Видео") {
+fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (TextureView) -> Unit, onGone: (TextureView) -> Unit, onFull: () -> Unit, openSettings: () -> Unit) = Page("Видео") {
     val p = LocalPalette.current
     if (camera == null) {
         Panel("Камера ещё не добавлена") {
@@ -46,19 +51,15 @@ fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (Tex
         }
         return@Page
     }
-    val options = core.store.options
+    val config = core.store.camera
+    val cameras = core.store.cameras
+    if (cameras.size > 1) Choice(cameras.map { it.name }, core.store.active) { core.store.choose(it) }
     var editing by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(options.line) }
-    val line = if (editing) draft else options.line
+    var draft by remember { mutableStateOf(config.line) }
+    val line = if (editing) draft else config.line
 
     Box(Modifier.fillMaxWidth().aspectRatio(camera.aspect).clip(RoundedCornerShape(22.dp)).background(Color.Black)) {
-        val current by rememberUpdatedState(camera)
-        AndroidView(
-            factory = { TextureView(it).also(onTexture) },
-            update = { if (it.tag !== current) { it.tag = current; current.player.setVideoTextureView(it) } },
-            onRelease = { onTexture(null) },
-            modifier = Modifier.fillMaxSize(),
-        )
+        Picture(camera, onTexture, onGone)
         Overlay(line, engine?.marks.orEmpty(), editing) { draft = it }
     }
 
@@ -72,7 +73,7 @@ fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (Tex
             Action("Поменять сторону выхода", Modifier.fillMaxWidth()) { draft = draft.copy(flipped = !draft.flipped) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Action("Отмена", Modifier.weight(1f)) { editing = false }
-                Action("Сохранить", Modifier.weight(1f), main = true) { core.store.change { it.copy(line = draft) }; editing = false }
+                Action("Сохранить", Modifier.weight(1f), main = true) { core.store.saveCamera(config.copy(line = draft)); editing = false }
             }
         }
     } else {
@@ -105,12 +106,39 @@ fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (Tex
             Note("Размер ${camera.size.ifEmpty { "неизвестен" }}, кадров в секунду: ${engine?.fps ?: 0}, обрывов: ${camera.drops}")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (camera.link == Link.LOST) Action("Подключить", Modifier.weight(1f), onClick = camera::retryNow)
-                Action("Настроить линию", Modifier.weight(1f), main = true) { draft = options.line; editing = true }
+                Action("Настроить линию", Modifier.weight(1f), main = true) { draft = config.line; editing = true }
             }
+            Action("Видео на весь экран", Modifier.fillMaxWidth(), onClick = onFull)
         }
-        Note("Подсчёт идёт, пока приложение открыто на экране.")
+        Note(if (core.store.options.pip) "Если свернуть приложение, видео останется в маленьком окне и подсчёт продолжится. При выключенном экране счёт останавливается." else "Подсчёт идёт, пока приложение открыто на экране.")
+        if (cameras.size > 1) Note("Считается только выбранная камера.")
     }
 }
+
+@Composable
+private fun Picture(camera: LiveCamera, onTexture: (TextureView) -> Unit, onGone: (TextureView) -> Unit) = AndroidView(
+    factory = { TextureView(it).also(onTexture) },
+    update = { if (it.tag !== camera) { it.tag = camera; camera.player.setVideoTextureView(it) } },
+    onRelease = { onGone(it) },
+    modifier = Modifier.fillMaxSize(),
+)
+
+/** Только видео: на весь экран или в маленьком окне. */
+@Composable
+fun VideoOnly(core: Core, camera: LiveCamera, engine: Engine?, small: Boolean, onTexture: (TextureView) -> Unit, onGone: (TextureView) -> Unit, onClose: () -> Unit) =
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val wide = maxWidth / maxHeight > camera.aspect
+            Box((if (wide) Modifier.fillMaxHeight() else Modifier.fillMaxWidth()).aspectRatio(camera.aspect, wide)) {
+                Picture(camera, onTexture, onGone)
+                if (!small) Overlay(core.store.camera.line, engine?.marks.orEmpty(), false) {}
+            }
+        }
+        core.db.version
+        val text = "Вошли ${core.db.today(Kind.PERSON, false)}, вышли ${core.db.today(Kind.PERSON, true)}" + if (camera.link == Link.LIVE) "" else ". Нет видео"
+        Label(text, if (small) 12 else 18, Color.White, bold = true, modifier = Modifier.align(Alignment.BottomStart).background(Color(0xB3000000)).padding(6.dp))
+        if (!small) Action("Закрыть", Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(12.dp), onClick = onClose)
+    }
 
 @Composable
 private fun Number(title: String, value: Int, color: Color, modifier: Modifier) = Column(modifier) {

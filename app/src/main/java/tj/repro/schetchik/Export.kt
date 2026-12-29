@@ -10,6 +10,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 object Export {
@@ -34,7 +35,7 @@ object Export {
         val events = core.db.events(from, to, null, 20_000).map {
             listOf(
                 it.at.format(day), it.at.format(time), it.kind.title, if (it.out) "Наружу" else "Внутрь", it.qty,
-                if (it.auto) "Камера" else "Вручную", names[it.invoice].orEmpty(), if (it.edited) "Исправлено" else "",
+                if (it.auto) it.camera.ifEmpty { "Камера" } else "Вручную", names[it.invoice].orEmpty(), if (it.edited) "Исправлено" else "",
             )
         }
         return file(core.context, "schetchik_${from}_$to.xlsx").also { f ->
@@ -78,6 +79,37 @@ object Export {
                 zip.putNextEntry(ZipEntry(p.name)); p.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
             }
         }
+    }
+
+    /** Резервная копия: журнал, накладные и фото. Пароли камер в неё не входят. */
+    fun backup(core: Core): File = file(core.context, "schetchik_kopiya_${LocalDate.now()}.zip").also { f ->
+        val db = file(core.context, "copy.db")
+        core.db.copyTo(db)
+        ZipOutputStream(f.outputStream()).use { zip ->
+            fun put(name: String, from: File) { zip.putNextEntry(ZipEntry(name)); from.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
+            put("counter.db", db)
+            File(core.context.filesDir, "photos").listFiles { p -> p.extension == "jpg" }?.forEach { put("photos/${it.name}", it) }
+        }
+        db.delete()
+    }
+
+    fun restore(core: Core, uri: android.net.Uri) {
+        val fresh = file(core.context, "restore.db")
+        val photos = File(core.context.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
+        try {
+            var found = false
+            ZipInputStream(core.context.contentResolver.openInputStream(uri)!!).use { zip ->
+                while (true) {
+                    val e = zip.nextEntry ?: break
+                    val name = File(e.name).name // Только имя, чтобы файл не вышел из папки.
+                    if (e.name == "counter.db") { fresh.outputStream().use { zip.copyTo(it) }; found = true }
+                    else if (e.name.startsWith("photos/") && name.endsWith(".jpg")) File(photos, name).outputStream().use { zip.copyTo(it) }
+                }
+            }
+            require(found) { "Это не резервная копия Счётчик Pro" }
+            core.db.replaceWith(fresh)
+            photos.listFiles()?.forEach { it.copyTo(core.photoFile(it.name), overwrite = true) }
+        } finally { fresh.delete(); photos.deleteRecursively() }
     }
 
     fun share(context: Context, file: File) {

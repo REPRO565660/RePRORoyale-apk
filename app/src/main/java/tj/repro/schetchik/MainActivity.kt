@@ -1,12 +1,17 @@
 package tj.repro.schetchik
 
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Rational
 import android.view.TextureView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -42,35 +47,63 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    private var small by mutableStateOf(false)
+    private var watching = false
+
+    /** Маленькое окно поверх других приложений: видео остаётся на экране, и подсчёт продолжается. */
+    private fun smallWindow(on: Boolean, aspect: Float) {
+        watching = on
+        val b = PictureInPictureParams.Builder().setAspectRatio(Rational((aspect.coerceIn(0.5f, 2.3f) * 1000).toInt(), 1000))
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(on).setSeamlessResizeEnabled(false)
+        runCatching { setPictureInPictureParams(b.build()) }
+        params = b
+    }
+
+    private var params: PictureInPictureParams.Builder? = null
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (watching && Build.VERSION.SDK_INT < 31) params?.let { runCatching { enterPictureInPictureMode(it.build()) } }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        small = isInPictureInPictureMode
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val core = Core.get(this)
+        core.serve()
         setContent {
             val dark = when (core.store.options.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
             SideEffect {
                 val bars = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(bars, bars)
             }
-            AppTheme(dark) { App(core) }
+            AppTheme(dark) { App(core, small, ::smallWindow) }
         }
     }
 }
 
 /** Только те настройки, от которых зависит подсчёт. */
-private fun Options.forEngine() = Options(countPeople = countPeople, overhead = overhead, sensitivity = sensitivity, line = line, collect = collect, modelName = modelName)
+private fun Options.forEngine() = Options(countPeople = countPeople, sensitivity = sensitivity, collect = collect, modelName = modelName, clips = clips, webKey = "")
 
 @Composable
-private fun App(core: Core) {
+private fun App(core: Core, small: Boolean, smallWindow: (Boolean, Float) -> Unit) {
     val p = LocalPalette.current
     val store = core.store
     var tab by remember { mutableIntStateOf(if (store.camera.problem() == null) 0 else 3) }
     var unlocked by remember { mutableStateOf(false) }
     val config = store.camera
+    // Линия и название не должны вызывать переподключение камеры.
+    val source = config.copy(line = GateLine(), overhead = false, name = "")
+    var full by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val camera = remember(config) { if (config.problem() == null) LiveCamera(context.applicationContext, config) else null }
+    val camera = remember(source, store.active) { if (config.problem() == null) LiveCamera(context.applicationContext, config) else null }
     val engineOptions = store.options.forEngine()
-    val engine = remember(camera, engineOptions) { camera?.let { Engine(core, it, engineOptions) } }
+    val engine = remember(camera, engineOptions, config.line, config.overhead) { camera?.let { Engine(core, it, engineOptions, config.overhead, config.line) } }
     var texture by remember { mutableStateOf<TextureView?>(null) }
 
     val owner = LocalLifecycleOwner.current
@@ -95,6 +128,15 @@ private fun App(core: Core) {
             delay(1000)
         }
     }
+    LaunchedEffect(Unit) { while (true) { core.dailyReport(); delay(60_000) } }
+    val live = camera?.link == Link.LIVE
+    LaunchedEffect(live, store.options.pip, camera?.aspect) { smallWindow(live && store.options.pip, camera?.aspect ?: 1.78f) }
+
+    if (camera != null && (small || full)) {
+        BackHandler(!small) { full = false }
+        VideoOnly(core, camera, engine, small, onTexture = { texture = it }, onGone = { if (texture === it) texture = null }) { full = false }
+        return
+    }
 
     Scaffold(
         containerColor = p.screen,
@@ -110,7 +152,7 @@ private fun App(core: Core) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             // Видео всегда остаётся под другими экранами, поэтому подсчёт не прерывается.
-            LiveScreen(core, camera, engine, onTexture = { texture = it }, openSettings = { tab = 3 })
+            LiveScreen(core, camera, engine, onTexture = { texture = it }, onGone = { if (texture === it) texture = null }, onFull = { full = true }, openSettings = { tab = 3 })
             if (tab != 0) Box(Modifier.fillMaxSize().background(p.screen).pointerInput(Unit) {}) {
                 when (tab) {
                     1 -> CargoScreen(core, texture = { texture })

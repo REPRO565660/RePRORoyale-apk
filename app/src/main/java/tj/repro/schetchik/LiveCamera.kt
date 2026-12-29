@@ -86,7 +86,8 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
                 lastPosition = position
                 // Если телефон отстал от камеры, догоняем её и не копим видео в памяти.
                 val behind = player.totalBufferedDuration
-                if (behind > 20_000) { player.setPlaybackSpeed(1f); connect() }
+                if (config.file.isNotEmpty()) Unit
+                else if (behind > 20_000) { player.setPlaybackSpeed(1f); connect() }
                 else if (behind > 4000 && player.playbackParameters.speed == 1f) player.setPlaybackSpeed(1.5f)
                 else if (behind < 1500 && player.playbackParameters.speed != 1f) player.setPlaybackSpeed(1f)
                 if (stillSeconds >= 15) lost(explainError("timeout", config.password))
@@ -134,6 +135,13 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
         link = Link.CONNECTING
         stillSeconds = 0
         lastPosition = -1L
+        if (config.file.isNotEmpty()) {
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            player.setMediaItem(MediaItem.fromUri(config.file))
+            player.playWhenReady = true
+            player.prepare()
+            return
+        }
         val source = RtspMediaSource.Factory()
             .setForceUseRtpTcp(true) // По Wi-Fi TCP теряет меньше кадров.
             .setTimeoutMs(8000)

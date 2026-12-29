@@ -20,6 +20,44 @@ class Core private constructor(val context: Context) {
     val store = Store(context)
     val db = Db(context)
     private var lastHoursAlarm = 0L
+    val clips = Clips(context)
+    private var web: WebView? = null
+    var webProblem = ""
+        private set
+
+    /** Включает или выключает страницу со счётом для другого телефона. */
+    fun serve() {
+        web?.close(); web = null; webProblem = ""
+        val o = store.options
+        if (o.web) runCatching { web = WebView(o.webKey, ::page) }.onFailure { webProblem = "Не удалось включить просмотр, порт занят" }
+    }
+
+    private fun page(): String {
+        fun n(k: Kind, out: Boolean) = db.today(k, out)
+        val i = n(Kind.PERSON, false); val o = n(Kind.PERSON, true)
+        fun card(t: String, v: Int) = "<div><b>$v</b>$t</div>"
+        return """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="5"><title>Счётчик Pro</title>
+<style>:root{color-scheme:light dark}body{margin:0;padding:22px;font:17px system-ui;background:light-dark(#f5f5f7,#000);color:light-dark(#101012,#f2f2f4)}h1{font-weight:400;font-size:32px}section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:18px;margin:12px 0;border-radius:22px;background:light-dark(#fff,#1c1c1f)}b{display:block;font-size:36px}</style>
+<h1>Сегодня</h1><section>${card("Вошли", i)}${card("Вышли", o)}${card("Внутри", maxOf(0, i - o))}</section><section>${card("Коробок вывезли", n(Kind.BOX, true))}${card("Мешков вывезли", n(Kind.SACK, true))}${card("Вернули", n(Kind.BOX, false) + n(Kind.SACK, false))}</section></html>"""
+    }
+
+    /** Один раз в день сохраняет отчёт за вчера в папку «Загрузки». */
+    fun dailyReport() {
+        val today = java.time.LocalDate.now()
+        val last = store.options.lastReport
+        if (last == "$today") return
+        store.change { it.copy(lastReport = "$today") }
+        if (last.isEmpty() || !store.options.dailyReport) return
+        val y = today.minusDays(1)
+        Thread {
+            runCatching {
+                val f = Export.excel(this, y, y)
+                Shared.save(context, f.name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", video = false) { uri ->
+                    context.contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+                }
+            }
+        }.start()
+    }
 
     fun photoFile(name: String) = File(File(context.filesDir, "photos").apply { mkdirs() }, name)
 
@@ -32,7 +70,7 @@ class Core private constructor(val context: Context) {
             runCatching { photoFile(name).outputStream().use { s -> it.compress(Bitmap.CompressFormat.JPEG, 80, s) }; name }.getOrNull()
         }
         val invoice = if (kind == Kind.PERSON) null else db.invoice(o.activeInvoice)
-        db.add(kind, out, qty, auto, photo, invoice?.id ?: 0, now)
+        db.add(kind, out, qty, auto, photo, invoice?.id ?: 0, now, if (auto) store.camera.name else "")
 
         if (o.alarmExcess && out && invoice != null) {
             val shipped = db.shipped(invoice.id, kind)
@@ -41,11 +79,12 @@ class Core private constructor(val context: Context) {
         }
         if (o.alarmHours && !isWorkHour(LocalTime.now().hour, o.workFrom, o.workTo) && now - lastHoursAlarm > 5 * 60_000) {
             lastHoursAlarm = now
-            alarm("Движение в нерабочее время", "${kind.title}: ${if (out) "наружу" else "внутрь"}", photo)
+            alarm("Движение в нерабочее время", "${kind.title}: ${if (out) "наружу" else "внутрь"}", photo, clip = true)
         }
     }
 
-    fun alarm(title: String, text: String, photo: String? = null) {
+    fun alarm(title: String, text: String, photo: String? = null, clip: Boolean = photo != null) {
+        if (clip && store.options.clips) clips.save("trevoga_" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")))
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("alarm", "Тревоги", NotificationManager.IMPORTANCE_HIGH))
         val allowed = android.os.Build.VERSION.SDK_INT < 33 ||

@@ -70,6 +70,13 @@ class CountingTest {
         assertEquals(0.9f, l.moved(1, 0.2f, 0f).bx, 0.001f)
     }
 
+    @Test fun invoicesFromExcel() {
+        val f = java.io.File.createTempFile("in", ".xlsx")
+        f.outputStream().use { Xlsx.write(it, listOf(Xlsx.Sheet("А", listOf(listOf("№", "Товар", "Мешков", "Коробок"), listOf(1, "Сахар & соль", 4, "10"), listOf(2, "", 1, 1)), listOf(5, 5, 5, 5)))) }
+        assertEquals(listOf(Triple("Сахар & соль", 10, 4)), XlsxReader.invoices(XlsxReader.rows(f.inputStream())))
+        assertEquals(listOf(Triple("Рис", 3, 0)), XlsxReader.invoices(listOf(listOf("Рис", "3"))))
+    }
+
     @Test fun labelsAndHours() {
         assertEquals(Kind.BOX, kindOfLabel("Cardboard box"))
         assertEquals(Kind.SACK, kindOfLabel("мешок"))

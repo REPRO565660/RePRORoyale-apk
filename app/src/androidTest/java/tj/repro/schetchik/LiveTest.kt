@@ -44,8 +44,8 @@ class LiveTest {
     @Test fun everything() {
         tools.uiAutomation.grantRuntimePermission(tools.targetContext.packageName, "android.permission.POST_NOTIFICATIONS")
         tools.runOnMainSync {
-            core.store.saveCamera(CameraConfig("10.0.2.2", 8554, "admin", "Test#1234", customPath = "cam"))
-            core.store.change { it.copy(theme = 1, line = GateLine(0.5f, 0.05f, 0.5f, 0.98f), collect = true) }
+            core.store.saveCamera(CameraConfig("10.0.2.2", 8554, "admin", "Test#1234", customPath = "cam", name = "Дверь", line = GateLine(0.5f, 0.05f, 0.5f, 0.98f)))
+            core.store.change { it.copy(theme = 1, collect = true, clips = true, web = true, lastReport = LocalDate.now().minusDays(1).toString()) }
         }
         tools.targetContext.startActivity(Intent(tools.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
@@ -65,7 +65,8 @@ class LiveTest {
         assertTrue("Люди не посчитаны", smart > 0)
 
         // Подсчёт должен идти и на другой вкладке, в режиме «Строго вниз».
-        set { it.copy(overhead = true, sensitivity = 1f) }
+        tools.runOnMainSync { core.store.saveCamera(core.store.camera.copy(overhead = true)) }
+        set { it.copy(sensitivity = 1f) }
         tap("Груз")
         watch(150, "motion")
         android.util.Log.i("RESULT", "motion=${people() - smart} frames=${framesDir(core.context).list()?.size}")
@@ -97,6 +98,29 @@ class LiveTest {
         assertTrue(Export.excel(core, LocalDate.now().minusDays(6), LocalDate.now()).length() > 1000)
         assertTrue(Export.pdf(core, LocalDate.now().minusDays(40), LocalDate.now()).length() > 1000)
         assertTrue(Export.frames(core.context).length() > 1000)
+        // Копия и восстановление.
+        val before = people()
+        val copy = Export.backup(core)
+        core.db.add(Kind.PERSON, true, 50, false, null, 0)
+        Export.restore(core, android.net.Uri.fromFile(copy))
+        assertEquals(before.toFloat(), people().toFloat(), 3f)
+        assertEquals(2, core.db.shipped(id, Kind.BOX))
+        // Страница для другого телефона.
+        val page = java.net.Socket("127.0.0.1", WebView.PORT).use { s -> s.getOutputStream().write("GET /?k=${core.store.options.webKey} HTTP/1.1\r\n\r\n".toByteArray()); s.getInputStream().bufferedReader().readText() }
+        assertTrue(page, "Вошли" in page && "200 OK" in page)
+        val denied = java.net.Socket("127.0.0.1", WebView.PORT).use { s -> s.getOutputStream().write("GET /?k=bad HTTP/1.1\r\n\r\n".toByteArray()); s.getInputStream().bufferedReader().readText() }
+        assertTrue("403" in denied)
+        // Файлы в общих папках: видео тревоги и отчёт за вчера.
+        val files = device.executeShellCommand("ls -l /sdcard/Movies/SchetchikPro /sdcard/Download/SchetchikPro")
+        android.util.Log.i("RESULT", files)
+        assertTrue(files, ".mp4" in files && ".xlsx" in files)
+        // Маленькое окно: счёт должен идти и поверх другого приложения.
+        tap("Видео"); tap("Видео на весь экран"); shot("10-full"); device.pressBack()
+        val seen = people()
+        device.pressHome(); Thread.sleep(3000); shot("11-small")
+        Thread.sleep(100_000)
+        android.util.Log.i("RESULT", "small window +${people() - seen}")
+        assertTrue("В маленьком окне счёт остановился", people() > seen)
         device.openNotification(); Thread.sleep(1500); shot("9-alarm")
     }
 }

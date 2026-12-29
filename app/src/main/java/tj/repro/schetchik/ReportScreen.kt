@@ -54,6 +54,8 @@ fun ReportScreen(core: Core) = Page("Отчёты") {
     Panel {
         Label("$main", 44, kind.color, bold = true)
         Label((if (people) "вошли, вышли " else "вывезли, вернули ") + other)
+        val n = listOf(1L, 7L, 30L)[period]
+        Note((if (period == 0) "Вчера за весь день: " else "Прошлые $n дней: ") + core.db.total(from.minusDays(n), to.minusDays(n), kind, out = !people))
         if (peak != null) Note((if (period == 0) "Больше всего в " else "Больше всего ") + "${peak.label}: ${value(peak)}")
         if (peak == null) Note("За этот период записей нет")
         else slots.forEach { s ->
@@ -65,6 +67,11 @@ fun ReportScreen(core: Core) = Page("Отчёты") {
                 Label("${value(s)}", 15, bold = true)
             }
         }
+    }
+
+    val goods = core.db.byTitle(from, to)
+    if (goods.isNotEmpty()) Panel("По товарам") {
+        goods.forEach { (t, b, s) -> Label(t, bold = true); Note("Коробок $b, мешков $s") }
     }
 
     if (people) Panel("Сколько людей купили") {
