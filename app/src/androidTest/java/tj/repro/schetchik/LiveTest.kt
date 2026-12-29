@@ -25,6 +25,22 @@ class LiveTest {
     private fun set(edit: (Options) -> Options) = tools.runOnMainSync { core.store.change(edit) }
     private fun people() = core.db.today(Kind.PERSON, true) + core.db.today(Kind.PERSON, false)
 
+    /** Следит за памятью. Если она растёт, сохраняет снимок для разбора. */
+    private fun watch(seconds: Int, name: String) {
+        repeat(seconds / 10) {
+            Thread.sleep(10_000)
+            Runtime.getRuntime().gc(); Thread.sleep(300)
+            val mb = Runtime.getRuntime().run { (totalMemory() - freeMemory()) shr 20 }
+            android.util.Log.i("RESULT", "$name memory=$mb MB events=${people()}")
+            if (mb > 90) {
+                val f = java.io.File(tools.targetContext.getExternalFilesDir(null), "heap.hprof")
+                if (!f.exists()) android.os.Debug.dumpHprofData(f.path)
+            }
+        }
+        val mb = Runtime.getRuntime().run { (totalMemory() - freeMemory()) shr 20 }
+        assertTrue("Память растёт: $mb МБ, $name", mb < 90)
+    }
+
     @Test fun everything() {
         tools.uiAutomation.grantRuntimePermission(tools.targetContext.packageName, "android.permission.POST_NOTIFICATIONS")
         tools.runOnMainSync {
@@ -37,7 +53,7 @@ class LiveTest {
         shot("0-start")
         assertTrue("Видео не пошло", live == true)
         Thread.sleep(15_000); shot("1-video-white"); repeat(3) { Thread.sleep(3000); shot("1-video-$it") }
-        Thread.sleep(150_000)
+        watch(150, "smart")
         val smart = people()
         println("RESULT smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")
         android.util.Log.i("RESULT", "smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")
@@ -46,7 +62,7 @@ class LiveTest {
         // Подсчёт должен идти и на другой вкладке, в режиме «Строго вниз».
         set { it.copy(overhead = true, sensitivity = 1f) }
         tap("Груз")
-        Thread.sleep(150_000)
+        watch(150, "motion")
         android.util.Log.i("RESULT", "motion=${people() - smart} frames=${framesDir(core.context).list()?.size}")
         assertTrue("На другой вкладке счёт остановился", people() > smart)
 

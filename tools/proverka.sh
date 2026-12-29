@@ -10,5 +10,6 @@ adb shell am instrument -w tj.repro.schetchik.test/androidx.test.runner.AndroidJ
 adb logcat -d | grep -E "RESULT|Schetchik|AndroidRuntime|FATAL|ExoPlayer|MediaPipe|tflite" | tail -150 > shots/log.txt
 grep RESULT shots/log.txt
 for f in $(adb shell ls /sdcard/Pictures | tr -d '\r' | grep png); do adb pull "/sdcard/Pictures/$f" shots/ > /dev/null; done
+adb pull /sdcard/Android/data/tj.repro.schetchik/files/heap.hprof /tmp/heap.hprof && python3 tools/heap.py /tmp/heap.hprof | tee shots/heap.txt
 ls -la shots; docker logs cam 2>&1 | tail -20
 grep -q "^OK (" shots/result.txt
