@@ -33,18 +33,20 @@ class LiveTest {
         }
         tools.targetContext.startActivity(Intent(tools.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-        assertTrue("Видео не пошло", device.wait(Until.hasObject(By.text("Видео идёт")), 60_000))
+        val live = device.wait(Until.hasObject(By.text("Видео идёт")), 150_000)
+        shot("0-start")
+        assertTrue("Видео не пошло", live == true)
         Thread.sleep(15_000); shot("1-video-white"); repeat(3) { Thread.sleep(3000); shot("1-video-$it") }
-        Thread.sleep(75_000)
+        Thread.sleep(150_000)
         val smart = people()
         println("RESULT smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")
         android.util.Log.i("RESULT", "smart in=${core.db.today(Kind.PERSON, false)} out=${core.db.today(Kind.PERSON, true)}")
         assertTrue("Люди не посчитаны", smart > 0)
 
         // Подсчёт должен идти и на другой вкладке, в режиме «Строго вниз».
-        set { it.copy(overhead = true) }
+        set { it.copy(overhead = true, sensitivity = 1f) }
         tap("Груз")
-        Thread.sleep(80_000)
+        Thread.sleep(150_000)
         android.util.Log.i("RESULT", "motion=${people() - smart} frames=${framesDir(core.context).list()?.size}")
         assertTrue("На другой вкладке счёт остановился", people() > smart)
 

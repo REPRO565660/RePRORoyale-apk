@@ -45,7 +45,7 @@ jobs:
           Y
           docker run -d --name cam --network host -v /tmp/mediamtx.yml:/mediamtx.yml bluenviron/mediamtx:1.9.3
           sleep 3
-          nohup ffmpeg -re -stream_loop -1 -i /tmp/people.avi -an -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 10 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/cam > /tmp/ffmpeg.log 2>&1 &
+          nohup ffmpeg -re -stream_loop -1 -i /tmp/people.avi -an -vf setpts=4*PTS -r 10 -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 10 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/cam > /tmp/ffmpeg.log 2>&1 &
           sleep 5; docker logs cam; tail -3 /tmp/ffmpeg.log
       - run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
       - run: |
@@ -57,6 +57,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 6144M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/proverka.sh
       - if: always()

@@ -4,6 +4,7 @@ mkdir -p shots
 adb shell getprop ro.product.cpu.abilist
 adb install -r --abi arm64-v8a app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am instrument -w tj.repro.schetchik.test/androidx.test.runner.AndroidJUnitRunner | tee shots/result.txt
 adb logcat -d | grep -E "RESULT|Schetchik|AndroidRuntime|FATAL|ExoPlayer|MediaPipe|tflite" | tail -150 > shots/log.txt

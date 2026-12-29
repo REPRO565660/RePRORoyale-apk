@@ -41,7 +41,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
     private var people: ObjectDetector? = null
     private var cargo: ObjectDetector? = null
     private var motion: MotionDetector? = null
-    private val collector = MotionDetector(W, H)
+    private val collector = MotionDetector(W, H, 0.005f)
     private val trackers = Kind.entries.associateWith { Tracker(feet = it == Kind.PERSON && !options.overhead) }
     private var lastFrameSaved = 0L
 
