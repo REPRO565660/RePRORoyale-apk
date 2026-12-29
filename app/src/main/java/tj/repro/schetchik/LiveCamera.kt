@@ -84,6 +84,11 @@ class LiveCamera(context: Context, private val config: CameraConfig) {
                 val position = player.currentPosition
                 stillSeconds = if (position == lastPosition) stillSeconds + 1 else 0
                 lastPosition = position
+                // Если телефон отстал от камеры, догоняем её и не копим видео в памяти.
+                val behind = player.totalBufferedDuration
+                if (behind > 20_000) { player.setPlaybackSpeed(1f); connect() }
+                else if (behind > 4000 && player.playbackParameters.speed == 1f) player.setPlaybackSpeed(1.5f)
+                else if (behind < 1500 && player.playbackParameters.speed != 1f) player.setPlaybackSpeed(1f)
                 if (stillSeconds >= 15) lost(explainError("timeout", config.password))
             }
             handler.postDelayed(this, 1000)

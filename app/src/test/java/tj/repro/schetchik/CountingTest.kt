@@ -9,7 +9,7 @@ class CountingTest {
 
     /** Прогоняет кадры по 100 мс и возвращает (вышли, вошли). */
     private fun run(frames: Int, line: GateLine = this.line, at: (Int) -> List<Box>): Pair<Int, Int> {
-        val t = Tracker(feet = false)
+        val t = Tracker()
         val all = (0 until frames).flatMap { t.update(at(it), it * 100L, line, 1.78f) }
         return all.count { it.out } to all.count { !it.out }
     }
@@ -42,7 +42,7 @@ class CountingTest {
     @Test fun motionFindsWalkerAndSurvivesLight() {
         val w = 96; val h = 54
         val m = MotionDetector(w, h)
-        val t = Tracker(feet = false)
+        val t = Tracker()
         val out = mutableListOf<Crossing>()
         for (f in 0 until 60) {
             val light = if (f >= 50) 120 else 0
@@ -56,6 +56,11 @@ class CountingTest {
         assertEquals(1, out.size)
         assertTrue(out[0].out)
     }
+
+    @Test fun feetOutsideTheFrame() = assertEquals(1 to 0, run(20) {
+        val y = 0.1f + it * 0.04f
+        listOf(Box(0.4f, y - 0.3f, 0.6f, minOf(1f, y + 0.6f)))
+    })
 
     @Test fun labelsAndHours() {
         assertEquals(Kind.BOX, kindOfLabel("Cardboard box"))

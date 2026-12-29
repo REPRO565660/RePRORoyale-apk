@@ -23,7 +23,7 @@ jobs:
         with: { name: schetchik-pro, path: schetchik-pro.apk }
       - name: Выложить APK для скачивания с телефона
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "schetchik-${{ github.run_number }}" schetchik-pro.apk --target "$GITHUB_SHA" --title "Счётчик Pro 1.0, сборка ${{ github.run_number }}" --notes "Люди, коробки, мешки, накладные, тревоги, отчёты" --prerelease --latest=false
+        run: gh release create "schetchik-${{ github.run_number }}" schetchik-pro.apk --target "$GITHUB_SHA" --title "Счётчик Pro 1.1, сборка ${{ github.run_number }}" --notes "Люди, коробки, мешки, накладные, тревоги, отчёты" --prerelease --latest=false
 
   proverka:
     name: Проверка с тестовой камерой

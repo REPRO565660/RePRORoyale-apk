@@ -42,7 +42,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
     private var cargo: ObjectDetector? = null
     private var motion: MotionDetector? = null
     private val collector = MotionDetector(W, H, 0.005f)
-    private val trackers = Kind.entries.associateWith { Tracker(feet = it == Kind.PERSON && !options.overhead) }
+    private val trackers = Kind.entries.associateWith { Tracker() }
     private var lastFrameSaved = 0L
 
     private fun detector(base: BaseOptions, score: Float, only: List<String>?): ObjectDetector {
@@ -53,7 +53,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
     }
 
     private fun open() {
-        val score = 0.65f - 0.45f * options.sensitivity
+        val score = 0.55f - 0.45f * options.sensitivity
         if (options.countPeople) {
             if (options.overhead) motion = MotionDetector(W, H, 0.035f - 0.03f * options.sensitivity)
             else runCatching {

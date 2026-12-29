@@ -58,7 +58,7 @@ data class GateLine(
 data class Crossing(val trackId: Int, val out: Boolean, val box: Box)
 
 /** Даёт каждому объекту номер и замечает, когда он перешёл линию. */
-class Tracker(private val feet: Boolean) {
+class Tracker {
     private class Track(val id: Int, var box: Box, var time: Long) {
         var vx = 0f
         var vy = 0f
@@ -114,7 +114,7 @@ class Tracker(private val feet: Boolean) {
 
     private fun check(t: Track, line: GateLine, aspect: Float): Crossing? {
         val x = t.box.cx
-        val y = if (feet) t.box.bottom else t.box.cy
+        val y = t.box.cy // Середина фигуры: ноги у двери часто не видны.
         val d = line.distance(x, y, aspect)
         // Полоса вокруг линии: качание на месте не считается переходом.
         if (abs(d) < DEAD_ZONE) return null

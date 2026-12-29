@@ -49,9 +49,14 @@ class LiveTest {
         }
         tools.targetContext.startActivity(Intent(tools.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-        val live = device.wait(Until.hasObject(By.text("Видео идёт")), 150_000)
+        var live = false
+        for (i in 1..20) {
+            live = device.wait(Until.hasObject(By.text("Видео идёт")), 8000) == true
+            if (live) break
+            device.findObject(By.text("Wait"))?.click() // Окно «Приложение не отвечает» самого эмулятора.
+        }
         shot("0-start")
-        assertTrue("Видео не пошло", live == true)
+        assertTrue("Видео не пошло", live)
         Thread.sleep(15_000); shot("1-video-white"); repeat(3) { Thread.sleep(3000); shot("1-video-$it") }
         watch(150, "smart")
         val smart = people()

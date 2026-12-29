@@ -91,6 +91,16 @@ fun ReportScreen(core: Core) = Page("Отчёты") {
             Action("Excel", Modifier.weight(1f), main = true) { export { Export.excel(core, from, to) } }
             Action("PDF", Modifier.weight(1f)) { export { Export.pdf(core, from, to) } }
         }
+        val phone = core.store.options.whatsapp
+        Action("Итог дня в WhatsApp", Modifier.fillMaxWidth()) {
+            fun n(k: Kind, out: Boolean) = core.db.today(k, out)
+            val text = "Итог за ${"%02d.%02d.%d".format(to.dayOfMonth, to.monthValue, to.year)}\n" +
+                "Вошли: ${n(Kind.PERSON, false)}, вышли: ${n(Kind.PERSON, true)}\n" +
+                "Коробки: вывезли ${n(Kind.BOX, true)}, вернули ${n(Kind.BOX, false)}\n" +
+                "Мешки: вывезли ${n(Kind.SACK, true)}, вернули ${n(Kind.SACK, false)}"
+            problem = if (phone.isEmpty()) "Сначала введите номер WhatsApp в настройках" else ""
+            if (phone.isNotEmpty()) runCatching { context.startActivity(WhatsApp.intent(phone, text)) }.onFailure { problem = "Не удалось открыть WhatsApp" }
+        }
         if (problem.isNotEmpty()) Label(problem, color = p.red)
     }
 }

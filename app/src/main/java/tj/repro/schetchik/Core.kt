@@ -9,24 +9,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.LocalTime
 
 /** Общая часть приложения: запись событий, накладные и тревоги. */
 class Core private constructor(val context: Context) {
     val store = Store(context)
     val db = Db(context)
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lastHoursAlarm = 0L
 
     fun photoFile(name: String) = File(File(context.filesDir, "photos").apply { mkdirs() }, name)
@@ -64,14 +56,16 @@ class Core private constructor(val context: Context) {
             val n = NotificationCompat.Builder(context, "alarm")
                 .setSmallIcon(R.drawable.ic_alarm).setContentTitle(title).setContentText(text)
                 .setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
+            val phone = store.options.whatsapp
+            if (phone.isNotEmpty()) {
+                val id = (System.currentTimeMillis() % 1_000_000).toInt()
+                val chat = PendingIntent.getActivity(context, id, WhatsApp.intent(phone, "$title\n$text"), PendingIntent.FLAG_IMMUTABLE)
+                n.addAction(0, "Отправить в WhatsApp", chat)
+            }
             if (file != null) {
                 n.setStyle(NotificationCompat.BigPictureStyle().bigPicture(BitmapFactory.decodeFile(file.path)).setSummaryText(text))
             } else n.setStyle(NotificationCompat.BigTextStyle().bigText(text))
             manager.notify((System.currentTimeMillis() % 100_000).toInt(), n.build())
-        }
-        val o = store.options
-        if (o.telegram && o.telegramToken.isNotBlank() && o.telegramChat.isNotBlank()) {
-            scope.launch { runCatching { Telegram.send(o.telegramToken, o.telegramChat, "$title\n$text", file) } }
         }
     }
 
@@ -83,47 +77,10 @@ class Core private constructor(val context: Context) {
     }
 }
 
-object Telegram {
-    private fun open(token: String, method: String) =
-        (URL("https://api.telegram.org/bot${token.trim()}/$method").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 20_000
-        }
+/** WhatsApp не даёт приложениям отправлять сообщения самим, поэтому открываем чат с готовым текстом. */
+object WhatsApp {
+    fun digits(phone: String) = phone.filter(Char::isDigit)
 
-    private fun answer(c: HttpURLConnection): JSONObject {
-        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
-        val json = JSONObject(stream.bufferedReader().readText())
-        if (!json.optBoolean("ok")) error(json.optString("description", "Telegram не ответил"))
-        return json
-    }
-
-    /** Находит чат: пользователь перед этим пишет своему боту любое сообщение. */
-    suspend fun findChat(token: String): String = withContext(Dispatchers.IO) {
-        val updates = answer(open(token, "getUpdates")).getJSONArray("result")
-        for (i in updates.length() - 1 downTo 0) {
-            val chat = updates.getJSONObject(i).optJSONObject("message")?.optJSONObject("chat") ?: continue
-            return@withContext chat.getLong("id").toString()
-        }
-        error("Сначала напишите вашему боту любое сообщение")
-    }
-
-    suspend fun send(token: String, chat: String, text: String, photo: File?): Unit = withContext(Dispatchers.IO) {
-        val mark = "----schetchik${System.nanoTime()}"
-        val c = open(token, if (photo == null) "sendMessage" else "sendPhoto")
-        c.doOutput = true
-        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$mark")
-        c.outputStream.use { o ->
-            fun part(name: String, value: String) =
-                o.write("--$mark\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
-            part("chat_id", chat)
-            part(if (photo == null) "text" else "caption", text)
-            if (photo != null) {
-                o.write("--$mark\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
-                photo.inputStream().use { it.copyTo(o) }
-                o.write("\r\n".toByteArray())
-            }
-            o.write("--$mark--\r\n".toByteArray())
-        }
-        answer(c)
-    }
+    fun intent(phone: String, text: String): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${digits(phone)}?text=${Uri.encode(text)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

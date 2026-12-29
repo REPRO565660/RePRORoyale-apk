@@ -16,9 +16,7 @@ data class Options(
     val alarmCamera: Boolean = true,
     val workFrom: Int = 8,
     val workTo: Int = 20,
-    val telegram: Boolean = false,
-    val telegramToken: String = "",
-    val telegramChat: String = "",
+    val whatsapp: String = "",
     val pin: String = "",
     val collect: Boolean = false,
     val activeInvoice: Long = 0,
@@ -69,9 +67,7 @@ class Store(context: Context) {
             alarmCamera = prefs.getBoolean("alarmCamera", d.alarmCamera),
             workFrom = prefs.getInt("workFrom", d.workFrom),
             workTo = prefs.getInt("workTo", d.workTo),
-            telegram = prefs.getBoolean("telegram", d.telegram),
-            telegramToken = Secret.decrypt(prefs.getString("tgToken", "").orEmpty()),
-            telegramChat = prefs.getString("tgChat", "").orEmpty(),
+            whatsapp = prefs.getString("whatsapp", "").orEmpty(),
             pin = Secret.decrypt(prefs.getString("pin", "").orEmpty()),
             collect = prefs.getBoolean("collect", false),
             activeInvoice = prefs.getLong("invoice", 0),
@@ -90,9 +86,8 @@ class Store(context: Context) {
             .putBoolean("flipped", o.line.flipped)
             .putBoolean("alarmExcess", o.alarmExcess).putBoolean("alarmHours", o.alarmHours)
             .putBoolean("alarmCamera", o.alarmCamera).putInt("workFrom", o.workFrom).putInt("workTo", o.workTo)
-            .putBoolean("telegram", o.telegram).putString("tgChat", o.telegramChat)
+            .putString("whatsapp", o.whatsapp).remove("telegram").remove("tgChat").remove("tgToken")
             .putBoolean("collect", o.collect).putLong("invoice", o.activeInvoice).putString("model", o.modelName)
-        if (o.telegramToken != old.telegramToken) e.putString("tgToken", Secret.encrypt(o.telegramToken))
         if (o.pin != old.pin) e.putString("pin", Secret.encrypt(o.pin))
         e.apply()
     }

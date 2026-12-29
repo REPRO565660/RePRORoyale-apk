@@ -76,26 +76,21 @@ fun SettingsScreen(core: Core, onSaved: () -> Unit) = Page("Настройки")
         Action("Проверить уведомление", Modifier.fillMaxWidth()) { needNotifications(true); core.alarm("Проверка", "Уведомления работают") }
     }
 
-    Panel("Telegram") {
-        Toggle("Отправлять тревоги в Telegram", "Нужен интернет", o.telegram) { v -> core.store.change { it.copy(telegram = v) } }
-        if (o.telegram) {
-            var token by remember { mutableStateOf(o.telegramToken) }
-            var status by remember { mutableStateOf("") }
-            Note("Создайте бота у @BotFather, вставьте его токен и напишите своему боту любое сообщение. Потом нажмите кнопку.")
-            Input("Токен бота", token, KeyboardType.Password, hidden = true) { token = it.trim() }
-            Action("Подключить и проверить", Modifier.fillMaxWidth(), main = true) {
-                status = "Проверяю…"
-                scope.launch {
-                    status = runCatching {
-                        val chat = Telegram.findChat(token)
-                        Telegram.send(token, chat, "Счётчик Pro подключён", null)
-                        core.store.change { it.copy(telegramToken = token, telegramChat = chat) }
-                        "Готово, сообщение отправлено"
-                    }.getOrElse { e -> if (e is java.io.IOException) "Нет связи с Telegram. Проверьте интернет" else e.message ?: "Не получилось" }
-                }
-            }
-            if (status.isNotEmpty()) Label(status)
+    Panel("WhatsApp") {
+        var phone by remember { mutableStateOf(o.whatsapp) }
+        var status by remember { mutableStateOf("") }
+        Note("В тревоге появится кнопка «Отправить в WhatsApp». Она откроет чат с готовым текстом.")
+        Input("Номер с кодом страны, например 992…", phone, KeyboardType.Phone) { v ->
+            phone = v
+            val clean = WhatsApp.digits(v)
+            core.store.change { it.copy(whatsapp = if (clean.length in 10..15) clean else "") }
         }
+        Action("Проверить", Modifier.fillMaxWidth()) {
+            status = if (o.whatsapp.isEmpty()) "Введите номер полностью, вместе с кодом страны" else ""
+            if (o.whatsapp.isNotEmpty()) runCatching { context.startActivity(WhatsApp.intent(o.whatsapp, "Проверка: Счётчик Pro подключён")) }
+                .onFailure { status = "Не удалось открыть WhatsApp" }
+        }
+        if (status.isNotEmpty()) Note(status)
     }
 
     Panel("Защита") {
@@ -119,7 +114,7 @@ fun SettingsScreen(core: Core, onSaved: () -> Unit) = Page("Настройки")
     }
 
     Panel("О программе") {
-        Label("Счётчик Pro 1.0", bold = true)
+        Label("Счётчик Pro 1.1", bold = true)
         Label("Автор: REPRO5656", color = p.blue)
         Note("Считает людей, коробки и мешки. Лица не распознаёт, людей не фотографирует.")
         Note("Использует MediaPipe, EfficientDet-Lite0 и AndroidX, лицензия Apache 2.0.")
