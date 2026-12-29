@@ -62,6 +62,14 @@ class CountingTest {
         listOf(Box(0.4f, y - 0.3f, 0.6f, minOf(1f, y + 0.6f)))
     })
 
+    @Test fun lineStaysInsideTheFrame() {
+        val l = GateLine(0.1f, 0.5f, 0.9f, 0.5f)
+        assertEquals(1f, l.moved(0, 0.5f, 0.9f).bx, 0.001f)
+        assertEquals(1f, l.moved(0, 0f, 0.9f).ay, 0.001f)
+        assertEquals(0.3f, l.moved(1, 0.2f, 0f).ax, 0.001f)
+        assertEquals(0.9f, l.moved(1, 0.2f, 0f).bx, 0.001f)
+    }
+
     @Test fun labelsAndHours() {
         assertEquals(Kind.BOX, kindOfLabel("Cardboard box"))
         assertEquals(Kind.SACK, kindOfLabel("мешок"))

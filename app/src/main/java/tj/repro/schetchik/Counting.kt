@@ -31,6 +31,15 @@ data class GateLine(
     val bx: Float = 0.9f, val by: Float = 0.5f,
     val flipped: Boolean = false,
 ) {
+    /** Сдвиг: 0 вся линия, 1 первый конец, 2 второй конец. Линия не выходит за кадр. */
+    fun moved(part: Int, dx: Float, dy: Float): GateLine {
+        if (part == 1) return copy(ax = (ax + dx).coerceIn(0f, 1f), ay = (ay + dy).coerceIn(0f, 1f))
+        if (part == 2) return copy(bx = (bx + dx).coerceIn(0f, 1f), by = (by + dy).coerceIn(0f, 1f))
+        val x = dx.coerceIn(-min(ax, bx), 1f - max(ax, bx))
+        val y = dy.coerceIn(-min(ay, by), 1f - max(ay, by))
+        return copy(ax = ax + x, bx = bx + x, ay = ay + y, by = by + y)
+    }
+
     /** Расстояние до линии: больше нуля снаружи, меньше нуля внутри. */
     fun distance(x: Float, y: Float, aspect: Float): Float {
         val dx = (bx - ax) * aspect

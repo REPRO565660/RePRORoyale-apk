@@ -3,7 +3,9 @@ package tj.repro.schetchik
 import android.view.TextureView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +64,11 @@ fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (Tex
 
     if (editing) {
         Panel("Линия на двери") {
-            Note("Передвиньте два кружка на края проёма. Стрелка показывает, где улица.")
+            Note("Двигайте линию пальцем. За кружок двигается один конец. Стрелка показывает, куда выходят.")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Action("Горизонтально", Modifier.weight(1f)) { draft = GateLine(0.05f, 0.5f, 0.95f, 0.5f, draft.flipped) }
+                Action("Вертикально", Modifier.weight(1f)) { draft = GateLine(0.5f, 0.05f, 0.5f, 0.95f, draft.flipped) }
+            }
             Action("Поменять сторону выхода", Modifier.fillMaxWidth()) { draft = draft.copy(flipped = !draft.flipped) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Action("Отмена", Modifier.weight(1f)) { editing = false }
@@ -119,14 +125,22 @@ private fun Overlay(line: GateLine, marks: List<Mark>, editing: Boolean, onChang
     val now by rememberUpdatedState(line)
     val change by rememberUpdatedState(onChange)
     val touch = if (!editing) Modifier else Modifier.pointerInput(Unit) {
-        var first = true
-        detectDragGestures(onDragStart = { o ->
-            first = hypot(o.x - now.ax * size.width, o.y - now.ay * size.height) < hypot(o.x - now.bx * size.width, o.y - now.by * size.height)
-        }) { event, _ ->
-            event.consume()
-            val x = (event.position.x / size.width).coerceIn(0f, 1f)
-            val y = (event.position.y / size.height).coerceIn(0f, 1f)
-            change(if (first) now.copy(ax = x, ay = y) else now.copy(bx = x, by = y))
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            down.consume() // Сразу забираем касание, чтобы экран не прокручивался.
+            val start = now
+            fun far(x: Float, y: Float) = hypot(down.position.x - x * size.width, down.position.y - y * size.height)
+            val toA = far(start.ax, start.ay)
+            val toB = far(start.bx, start.by)
+            val near = 48.dp.toPx()
+            // У кружка двигаем конец линии, в любом другом месте всю линию.
+            val part = if (minOf(toA, toB) > near) 0 else if (toA < toB) 1 else 2
+            drag(down.id) { p ->
+                p.consume()
+                val dx = (p.position.x - down.position.x) / size.width
+                val dy = (p.position.y - down.position.y) / size.height
+                change(start.moved(part, dx, dy))
+            }
         }
     }
     Canvas(Modifier.fillMaxSize().then(touch)) {
