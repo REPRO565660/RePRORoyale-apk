@@ -103,6 +103,7 @@ public class SafeZone : MonoBehaviour
     {
         if (Remote) { DrawRing(); return; }
         if (!running) return;
+        if (DevMode.ZoneFrozen) { DrawRing(); return; }
         float dt = Time.deltaTime;
         Phase p = Current;
         timer += dt;
@@ -137,6 +138,12 @@ public class SafeZone : MonoBehaviour
         }
 
         DrawRing();
+    }
+
+    /// Режим разработчика: не ждать таймера
+    public void ShrinkNow()
+    {
+        if (!Remote && running && !shrinking) BeginShrink();
     }
 
     private void BeginShrink()

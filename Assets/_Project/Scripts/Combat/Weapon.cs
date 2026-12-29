@@ -49,6 +49,8 @@ public class Weapon : MonoBehaviour
             ShootRay(aim, w.Def.Stats.Range, 0f, owner, true);      // только показ, урон считает хост
             return true;
         }
+        bool endless = owner.IsHuman && DevMode.Ammo;
+        if (endless && w.Mag <= 0) w.Mag = w.Def.Stats.MagSize;
         if (w.Mag <= 0)
         {
             Reload();
@@ -56,7 +58,7 @@ public class Weapon : MonoBehaviour
         }
 
         WeaponStats s = w.Def.Stats;
-        w.Mag--;
+        if (!endless) w.Mag--;
         nextShot = Mathf.Max(nextShot, Time.time - slack) + 1f / s.FireRate;
         float damage = s.Damage * w.DamageMultiplier;
         float spread = s.Spread * (Precise ? (s.Pellets > 1 ? 0.8f : 0.35f) : 1f);

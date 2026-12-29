@@ -42,7 +42,8 @@ public class Hud : MonoBehaviour
         // Кнопка «Назад» телефона: закрыть карту или настройки, иначе — пауза
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (MapHud.IsOpen) MapHud.Toggle();
+            if (DevPanel.IsOpen) DevPanel.CloseIfOpen();
+            else if (MapHud.IsOpen) MapHud.Toggle();
             else OpenPause();
         }
 
@@ -96,6 +97,7 @@ public class Hud : MonoBehaviour
     {
         if (bag != null && bag.IsOpen) bag.TogglePanel();
         if (MapHud.IsOpen) MapHud.Toggle();
+        DevPanel.CloseIfOpen();
         if (settings != null && settings.IsOpen) settings.Close();
         StartCoroutine(ShowResult(won, place));
     }
@@ -122,6 +124,7 @@ public class Hud : MonoBehaviour
     /// Кнопка меню в бою: пауза, настройки и выход. Второе нажатие закрывает
     public void OpenPause()
     {
+        if (DevPanel.IsOpen) { DevPanel.CloseIfOpen(); return; }
         if (settings != null && settings.IsOpen)
         {
             if (settings.gameObject.activeSelf && !settings.ControlsOpen) settings.Close();

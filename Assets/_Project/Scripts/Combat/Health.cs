@@ -84,7 +84,7 @@ public class Health : MonoBehaviour
     /// Возвращает фактический урон. attacker может быть null (зона).
     public float TakeDamage(float amount, BodyPart part, Health attacker)
     {
-        if (IsDead) return 0f;
+        if (IsDead || IsHuman && DevMode.God) return 0f;
 
         float mult = part switch
         {

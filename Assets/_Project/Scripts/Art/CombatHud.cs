@@ -170,7 +170,7 @@ public class CombatHud : MonoBehaviour
     private void UpdateFps()
     {
         if (fps == null) fps = Text(root, "Кадры", new Vector2(0f, 1f), new Vector2(236f, 26f), new Vector2(270f, -276f), 20f, TextAlignmentOptions.Center);
-        fps.enabled = GameSettings.ShowFps;
+        fps.enabled = GameSettings.ShowFps && !GameSettings.Dev;      // в режиме разработчика кадры уже показаны
         fpsFrames++;
         fpsTime += Time.unscaledDeltaTime;
         if (fpsTime < 0.5f) return;
@@ -295,6 +295,7 @@ public class CombatHud : MonoBehaviour
         if (pendingMap != null)
         {
             MapHud.Create(root, pendingMap, match);     // остров к этому времени построен
+            DevPanel.Create(root, pendingMap, match);
             pendingMap = null;
         }
         UpdateCross(p, dt);

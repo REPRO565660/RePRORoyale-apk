@@ -19,7 +19,7 @@ public class SettingsPanel : MonoBehaviour
     private bool inMatch;
 
     /// Открыты настройки или назначение кнопок: бой не должен читать нажатия
-    public static bool AnyOpen => current != null && (current.gameObject.activeSelf || current.controls != null && current.controls.IsOpen);
+    public static bool AnyOpen => DevPanel.IsOpen || current != null && (current.gameObject.activeSelf || current.controls != null && current.controls.IsOpen);
 
     /// quit — выход в меню; задан только в бою
     public static SettingsPanel Create(Transform canvas, System.Action quit)
@@ -89,8 +89,8 @@ public class SettingsPanel : MonoBehaviour
         Switch(root, 1, 2, "Показывать кадры", () => GameSettings.ShowFps, v => GameSettings.ShowFps = v);
         Switch(root, 1, 3, "Второй «Огонь» слева", () => GameSettings.LeftFire, v => { GameSettings.LeftFire = v; CombatHud.RefreshButtons(); });
 
-        ControlsPanel.MakeButton(root, "Кнопки геймпада", new Vector2(-405f, -110f), new Vector2(780f, 78f), OpenControls);
-        ControlsPanel.MakeButton(root, "Сбросить настройки", new Vector2(405f, -110f), new Vector2(780f, 78f), () =>
+        ControlsPanel.MakeButton(root, "Кнопки геймпада", new Vector2(-540f, -110f), new Vector2(510f, 78f), OpenControls);
+        ControlsPanel.MakeButton(root, "Сбросить настройки", new Vector2(0f, -110f), new Vector2(510f, 78f), () =>
         {
             GameSettings.Reset();
             Sfx.ApplyVolumes();
@@ -99,6 +99,11 @@ public class SettingsPanel : MonoBehaviour
             Application.targetFrameRate = GameSettings.Fps;
             Refresh();
         });
+        devLabel = ControlsPanel.MakeButton(root, "Режим разработчика", new Vector2(540f, -110f), new Vector2(510f, 78f), () =>
+        {
+            GameSettings.Dev = !GameSettings.Dev;
+            Refresh();
+        }).GetComponentInChildren<TMP_Text>();
         var accent = new Color(0.80f, 0.17f, 0.58f, 0.95f);
         if (inMatch)
         {
@@ -110,6 +115,8 @@ public class SettingsPanel : MonoBehaviour
             ControlsPanel.MakeButton(root, "НАЗАД", new Vector2(0f, -290f), new Vector2(560f, 92f), Close).GetComponent<Image>().color = accent;
         }
     }
+
+    private TMP_Text devLabel;
 
     private void OpenControls()
     {
@@ -147,6 +154,7 @@ public class SettingsPanel : MonoBehaviour
 
     private void Refresh()
     {
+        devLabel.text = "Режим разработчика: " + (GameSettings.Dev ? "да" : "нет");
         foreach (Row r in rows)
         {
             r.Value.text = r.Text();

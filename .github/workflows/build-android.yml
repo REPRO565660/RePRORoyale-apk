@@ -98,6 +98,10 @@ jobs:
           key: gradle-android-v1-${{ github.run_id }}
           restore-keys: gradle-android-v1-
 
+      # Номер виден в игре в режиме разработчика: по нему понятно, какая версия стоит на телефоне
+      - name: Записать номер сборки
+        run: echo "${{ github.run_number }} (${GITHUB_SHA::7})" > Assets/_Project/Resources/build.txt
+
       - name: Собрать APK в Unity
         if: github.event_name != 'workflow_dispatch' || inputs.apk
         timeout-minutes: 60

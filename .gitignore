@@ -49,3 +49,4 @@ __pycache__/
 # Ключ подписи проверочных сборок
 .signing/
 .gradle-home/
+Assets/_Project/Resources/build.txt

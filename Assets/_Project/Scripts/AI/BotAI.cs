@@ -62,7 +62,7 @@ public class BotAI : MonoBehaviour
         if (Time.time >= nextRetarget)
         {
             nextRetarget = Time.time + 0.4f;
-            target = FindTarget(match);
+            target = DevMode.Peace ? null : FindTarget(match);
         }
 
         TryEquipArmor();

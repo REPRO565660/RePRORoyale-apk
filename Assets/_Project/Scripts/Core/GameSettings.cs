@@ -58,6 +58,13 @@ public static class GameSettings
         set => PlayerPrefs.SetInt("royale_show_fps", value ? 1 : 0);
     }
 
+    /// Режим разработчика: кнопка DEV в бою, цифры и журнал ошибок. Сброс настроек его не трогает
+    public static bool Dev
+    {
+        get => PlayerPrefs.GetInt("royale_dev", 0) == 1;
+        set => PlayerPrefs.SetInt("royale_dev", value ? 1 : 0);
+    }
+
     public static bool LeftFire
     {
         get => PlayerPrefs.GetInt("royale_left_fire", 1) == 1;

@@ -110,7 +110,7 @@ public class MapHud : MonoBehaviour
     }
 
     /// Отдельный слой: движение карты не перестраивает остальной интерфейс
-    private static void Own(RectTransform r)
+    internal static void Own(RectTransform r)
     {
         r.gameObject.AddComponent<Canvas>();
         r.gameObject.AddComponent<GraphicRaycaster>();
@@ -153,10 +153,12 @@ public class MapHud : MonoBehaviour
             float span = MiniHalf * 2f / MapArt.Size;
             miniMap.uvRect = new UnityEngine.Rect(me.x / MapArt.Size + 0.5f - span * 0.5f, me.y / MapArt.Size + 0.5f - span * 0.5f, span, span);
             miniLines.Center = me;
+            miniLines.Foes = DevMode.Reveal ? match.Entities : null;
             miniLines.Set(me, p.transform.eulerAngles.y, zone);
         }
         if (!big.activeSelf) return;
         if (!p.IsAlive || match.Finished) { Show(false); return; }
+        bigLines.Foes = DevMode.Reveal ? match.Entities : null;
         bigLines.Set(me, p.transform.eulerAngles.y, zone);
         float outside = Vector2.Distance(me, new Vector2(zone.NextCenter.x, zone.NextCenter.z)) - zone.NextRadius;
         zoneText.text = $"<color=#5cc8ff>—</color> зона сейчас\n— следующая зона\n\nСужение через {Mathf.CeilToInt(zone.TimeLeft)} с\n"
@@ -171,6 +173,8 @@ public class MapLines : MaskableGraphic
     public Vector2 Center;          // метры: что в середине карты
     public float Half = 500f;       // метров от середины до края
     public float Arrow = 14f;
+
+    public List<Health> Foes;       // режим разработчика: показать ботов
 
     private Vector2 me, zoneAt, nextAt;
     private float yaw, zoneR, nextR;
@@ -199,6 +203,17 @@ public class MapLines : MaskableGraphic
             Vector2 d = nextAt - me;
             float len = d.magnitude;
             if (len > nextR) Line(vh, P(me), P(me + d * ((len - nextR) / len)), 2f, new Color(1f, 1f, 1f, 0.75f));
+        }
+
+        if (Foes != null)
+        {
+            float dot = Arrow * 0.42f * Half / (rectTransform.rect.width * 0.5f);
+            foreach (Health h in Foes)
+            {
+                if (h == null || h.IsHuman || h.IsDead) continue;
+                Vector3 at = h.transform.position;
+                Ring(vh, new Vector2(at.x, at.z), 0f, dot, new Color(1f, 0.25f, 0.18f, 1f), new Color(1f, 0.25f, 0.18f, 1f), 10);
+            }
         }
 
         Vector2 c = P(me);

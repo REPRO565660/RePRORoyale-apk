@@ -41,6 +41,19 @@ public class MatchManager : MonoBehaviour
     /// Центры посёлков: для подписей на карте
     public List<Vector3> Pois => island.PoiCenters;
 
+    /// Ближайшая к месту точка высадки: она на земле и не внутри дома
+    public Vector3 OpenGround(Vector3 near)
+    {
+        Vector3 best = near;
+        float d = float.MaxValue;
+        foreach (Vector3 s in island.SpawnPoints)
+        {
+            float k = (s - near).sqrMagnitude;
+            if (k < d) { d = k; best = s; }
+        }
+        return best;
+    }
+
     /// (победа, место) — для игрока на этом телефоне
     public event System.Action<bool, int> Ended;
 
