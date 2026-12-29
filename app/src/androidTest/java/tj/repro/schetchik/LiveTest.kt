@@ -7,7 +7,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +20,14 @@ class LiveTest {
     private val core = Core.get(tools.targetContext)
 
     private fun shot(name: String) { device.waitForIdle(); Thread.sleep(700); device.executeShellCommand("screencap -p /sdcard/Pictures/$name.png") }
-    private fun tap(text: String) { val b = device.wait(Until.findObject(By.text(text)), 8000); assertNotNull(text, b); b.click(); Thread.sleep(800) }
+    private fun tap(text: String) {
+        // Экран перерисовывается несколько раз в секунду, поэтому нажатие может попасть на старый элемент.
+        for (i in 1..5) {
+            val b = device.wait(Until.findObject(By.text(text)), 8000)
+            if (b != null && runCatching { b.click() }.isSuccess) { Thread.sleep(800); return }
+        }
+        throw AssertionError("Не нажалось: $text")
+    }
     private fun set(edit: (Options) -> Options) = tools.runOnMainSync { core.store.change(edit) }
     private fun people() = core.db.today(Kind.PERSON, true) + core.db.today(Kind.PERSON, false)
 
@@ -88,7 +94,7 @@ class LiveTest {
         tap("Настройки"); shot("5-settings-black")
         repeat(2) { device.swipe(540, 1700, 540, 500, 20) }
         tap("Обучить на моих коробках"); tap("Снять фото с камеры"); shot("5-train-empty")
-        val y = device.findObject(By.desc("Фото для разметки")).visibleBounds
+        val y = device.wait(Until.findObject(By.desc("Фото для разметки")), 8000).visibleBounds
         device.swipe(y.left + 200, y.top + 150, y.left + 500, y.top + 450, 20); shot("5-train-marked")
         tap("Видео"); shot("6-video-black")
         tap("Настроить линию"); shot("7-line-black")
