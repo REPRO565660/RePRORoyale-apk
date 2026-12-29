@@ -125,8 +125,10 @@ class WebView(private val key: String, private val body: () -> String) {
     private fun answer(s: Socket) {
         s.soTimeout = 5000
         val input = s.getInputStream()
-        val line = StringBuilder()
-        while (line.length < 2000) { val c = input.read(); if (c < 0 || c == '\n'.code) break; line.append(c.toChar()) }
+        // Запрос читаем до конца, иначе браузер увидит обрыв связи.
+        val all = StringBuilder()
+        while (all.length < 16_000 && !all.endsWith("\r\n\r\n")) { val c = input.read(); if (c < 0) break; all.append(c.toChar()) }
+        val line = all.lineSequence().first()
         val given = Regex("[?&]k=([^&\\s]*)").find(line)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") }.orEmpty()
         val ok = line.startsWith("GET ") && MessageDigest.isEqual(given.toByteArray(), key.toByteArray())
         val data = (if (ok) body() else "Нет доступа").toByteArray()
