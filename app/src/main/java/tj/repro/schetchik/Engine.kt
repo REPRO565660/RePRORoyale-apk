@@ -157,3 +157,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
         }
     }
 }
+
+/** Размер кадра для поиска движения. */
+private const val W = 96
+private const val H = 54
