@@ -105,7 +105,7 @@ class LiveTest {
         assertTrue(Export.pdf(core, LocalDate.now().minusDays(40), LocalDate.now()).length() > 1000)
         assertTrue(Export.frames(core.context).length() > 1000)
         // Снимки для инструкции в белой теме.
-        tap("Видео"); tap("Настроить линию"); shot("g-line"); tap("Отмена")
+        tap("Видео"); shot("g-line"); tap("Отмена")
         val door = core.store.camera
         tools.runOnMainSync { core.store.addCamera(CameraConfig("192.168.1.64", user = "admin", password = "12345678", name = "Склад")) }
         tap("Настройки"); shot("g-camera")
