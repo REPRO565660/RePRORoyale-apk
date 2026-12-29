@@ -106,7 +106,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
             if (collector.process(pixels!!).isNotEmpty() && now - lastFrameSaved > 1500) {
                 lastFrameSaved = now
                 val dir = framesDir(context)
-                if ((dir.list()?.size ?: 0) < 1500) {
+                if (TrainingSet(dir).photos().size < 1500) {
                     File(dir, "${System.currentTimeMillis()}.jpg").outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                 }
             }

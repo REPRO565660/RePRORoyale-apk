@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.TextureView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,13 @@ fun PinScreen(pin: String, onOpen: () -> Unit) = Page("Настройки") {
 }
 
 @Composable
-fun SettingsScreen(core: Core, onSaved: () -> Unit) = Page("Настройки") {
+fun SettingsScreen(core: Core, texture: () -> TextureView?, onSaved: () -> Unit) {
+    var training by remember { mutableStateOf(false) }
+    if (training) TrainScreen(texture) { training = false } else SettingsPage(core, onSaved) { training = true }
+}
+
+@Composable
+private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) = Page("Настройки") {
     val p = LocalPalette.current
     val o = core.store.options
     val context = LocalContext.current
@@ -61,7 +68,7 @@ fun SettingsScreen(core: Core, onSaved: () -> Unit) = Page("Настройки")
         Note("Пропускает людей: прибавьте. Считает лишнее: убавьте.")
     }
 
-    TrainingPanel(core)
+    TrainingPanel(core, onTrain)
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     fun needNotifications(on: Boolean) { if (on && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -114,7 +121,7 @@ fun SettingsScreen(core: Core, onSaved: () -> Unit) = Page("Настройки")
     }
 
     Panel("О программе") {
-        Label("Счётчик Pro 1.1", bold = true)
+        Label("Счётчик Pro 1.2", bold = true)
         Label("Автор: REPRO5656", color = p.blue)
         Note("Считает людей, коробки и мешки. Лица не распознаёт, людей не фотографирует.")
         Note("Использует MediaPipe, EfficientDet-Lite0 и AndroidX, лицензия Apache 2.0.")
@@ -151,17 +158,18 @@ private fun CameraPanel(core: Core, onSaved: () -> Unit) = Panel("Камера")
 }
 
 @Composable
-private fun TrainingPanel(core: Core) = Panel("Автоматический счёт груза") {
+private fun TrainingPanel(core: Core, onTrain: () -> Unit) = Panel("Автоматический счёт груза") {
     val o = core.store.options
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
-    val count = remember(refresh, o.collect) { framesDir(context).list()?.size ?: 0 }
+    val count = remember(refresh, o.collect) { TrainingSet(framesDir(context)).photos().size }
 
     Note("Коробки и мешки программа узнаёт только после обучения на ваших фото. До этого отмечайте груз кнопками.")
-    Toggle("Собирать кадры", "Сохраняет кадр, когда у двери есть движение. На кадрах могут быть люди", o.collect) { v -> core.store.change { it.copy(collect = v) } }
-    Label("Собрано кадров: $count из 1500")
+    Action("Обучить на моих коробках", Modifier.fillMaxWidth(), main = true, onClick = onTrain)
+    Toggle("Собирать фото самому", "Сохраняет кадр, когда у двери есть движение. На кадрах могут быть люди", o.collect) { v -> core.store.change { it.copy(collect = v) } }
+    Label("Фото для обучения: $count")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Action("Обновить", Modifier.weight(1f)) { refresh++ }
         Action("Отправить", Modifier.weight(1f)) {

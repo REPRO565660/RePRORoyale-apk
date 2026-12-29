@@ -115,7 +115,7 @@ private fun App(core: Core) {
                 when (tab) {
                     1 -> CargoScreen(core, texture = { texture })
                     2 -> ReportScreen(core)
-                    else -> if (store.options.pin.isEmpty() || unlocked) SettingsScreen(core, onSaved = { tab = 0 })
+                    else -> if (store.options.pin.isEmpty() || unlocked) SettingsScreen(core, texture = { texture }, onSaved = { tab = 0 })
                     else PinScreen(store.options.pin) { unlocked = true }
                 }
             }

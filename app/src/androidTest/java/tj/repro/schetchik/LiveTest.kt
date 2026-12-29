@@ -85,6 +85,10 @@ class LiveTest {
         shot("3-cargo-black")
         tap("Отчёты"); shot("4-report-black")
         tap("Настройки"); shot("5-settings-black")
+        repeat(2) { device.swipe(540, 1700, 540, 500, 20) }
+        tap("Обучить на моих коробках"); tap("Снять фото с камеры"); shot("5-train-empty")
+        val y = device.findObject(By.desc("Фото для разметки")).visibleBounds
+        device.swipe(y.left + 200, y.top + 150, y.left + 500, y.top + 450, 20); shot("5-train-marked")
         tap("Видео"); shot("6-video-black")
         tap("Настроить линию"); shot("7-line-black")
         set { it.copy(theme = 1) }
