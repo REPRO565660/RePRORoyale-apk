@@ -42,11 +42,18 @@ jobs:
       - name: Получить код
         uses: actions/checkout@v4
 
+      # Library занимает почти 3 ГБ, а на весь кэш GitHub даёт 10 ГБ. Поэтому сохраняем её раз в неделю:
+      # иначе старые записи вытесняют ключ подписи, и новая версия не ставится поверх старой.
+      - name: Номер недели для кэша
+        id: week
+        run: echo "id=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
       - name: Кэш папки Library
-        uses: actions/cache@v4
+        id: library
+        uses: actions/cache/restore@v4
         with:
           path: Library
-          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          key: Library-Android-week-${{ steps.week.outputs.id }}
           restore-keys: |
             Library-Android-
 
@@ -95,7 +102,7 @@ jobs:
           path: |
             .gradle-home/caches/modules-2
             .gradle-home/wrapper
-          key: gradle-android-v1-${{ github.run_id }}
+          key: gradle-android-v1-week-${{ steps.week.outputs.id }}
           restore-keys: gradle-android-v1-
 
       # Номер виден в игре в режиме разработчика: по нему понятно, какая версия стоит на телефоне
@@ -132,6 +139,14 @@ jobs:
           path: build/**/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Сохранить папку Library
+        if: (github.event_name != 'workflow_dispatch' || inputs.apk) && steps.library.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: Library-Android-week-${{ steps.week.outputs.id }}
 
       # Рабочие ветки: настоящая игра запускается на сборочной машине, кадры и ошибки идут в журнал.
       - name: Собрать игру для проверки
