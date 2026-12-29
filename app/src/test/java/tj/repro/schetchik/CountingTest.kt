@@ -57,6 +57,11 @@ class CountingTest {
         assertTrue(out[0].out)
     }
 
+    @Test fun slowPhone() {
+        val t = Tracker()
+        assertEquals(1, (0 until 12).flatMap { t.update(listOf(man(0.5f, 0.1f + it * 0.07f)), it * 1800L, line, 1.78f) }.count { it.out })
+    }
+
     @Test fun feetOutsideTheFrame() = assertEquals(1 to 0, run(20) {
         val y = 0.1f + it * 0.04f
         listOf(Box(0.4f, y - 0.3f, 0.6f, minOf(1f, y + 0.6f)))

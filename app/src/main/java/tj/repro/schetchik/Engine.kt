@@ -129,6 +129,8 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
             core.clips.clear()
             withContext(worker) { open() }
             var speed = 0f
+            var frames = 0
+            var busy = 0L
             while (true) {
                 val started = SystemClock.elapsedRealtime()
                 val view = texture()
@@ -156,6 +158,8 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
                 if (hot) warning = "Телефон перегрелся, считаю медленнее"
                 else if (warning.startsWith("Телефон")) warning = ""
                 val spent = SystemClock.elapsedRealtime() - started
+                busy += spent
+                if (++frames % 20 == 0) { Log.i("Schetchik", "Среднее время кадра: ${busy / 20} мс, найдено ${found.size}"); busy = 0 }
                 delay(maxOf(10L, (if (hot) 400L else 100L) - spent))
                 speed = speed * 0.9f + 100f / (SystemClock.elapsedRealtime() - started).coerceAtLeast(1)
                 fps = Math.round(speed)

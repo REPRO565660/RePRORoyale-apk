@@ -79,16 +79,21 @@ class Tracker {
 
     private var tracks = mutableListOf<Track>()
     private var nextId = 1
+    private var last = 0L
 
     val visible: List<Pair<Int, Box>> get() = tracks.filter { it.hits >= 2 }.map { it.id to it.box }
 
     fun reset() = tracks.clear()
 
     fun update(found: List<Box>, time: Long, line: GateLine, aspect: Float): List<Crossing> {
-        tracks.removeAll { time - it.time > KEEP_MS }
+        // На медленном телефоне кадры идут редко, поэтому ждём объект дольше.
+        val step = if (last == 0L) 0L else time - last
+        last = time
+        val keep = maxOf(KEEP_MS, minOf(step * 3, 6000L))
+        tracks.removeAll { time - it.time > keep }
         val pairs = mutableListOf<Triple<Float, Track, Int>>()
         for (t in tracks) {
-            val dt = min(time - t.time, 600L).toFloat()
+            val dt = min(time - t.time, max(600L, min(step, 2500L))).toFloat()
             val expected = t.box.shifted(t.vx * dt, t.vy * dt)
             found.forEachIndexed { i, b ->
                 val size = max(0.05f, hypot((b.right - b.left) * aspect, b.bottom - b.top))

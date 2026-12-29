@@ -9,7 +9,7 @@ for p in com.google.android.googlequicksearchbox com.android.vending com.google.
 adb logcat -c
 adb shell am instrument -w tj.repro.schetchik.test/androidx.test.runner.AndroidJUnitRunner | tee shots/result.txt
 adb pull /sdcard/Movies/SchetchikPro shots/clips; ls -la shots/clips; for f in shots/clips/*.mp4; do ffprobe -v error -show_entries stream=codec_name,width,duration,nb_frames -of csv "$f" | tee -a shots/clips.txt; done
-adb logcat -d | grep -E "RESULT|Schetchik|AndroidRuntime|FATAL|ExoPlayer|MediaPipe|tflite" | tail -150 > shots/log.txt
+adb logcat -d | grep -E "RESULT|Schetchik|AndroidRuntime|FATAL|ExoPlayer|MediaPipe|tflite" | tail -400 > shots/log.txt
 grep RESULT shots/log.txt
 for f in $(adb shell ls /sdcard/Pictures | tr -d '\r' | grep png); do adb pull "/sdcard/Pictures/$f" shots/ > /dev/null; done
 adb pull /sdcard/Android/data/tj.repro.schetchik/files/heap.hprof /tmp/heap.hprof && python3 tools/heap.py /tmp/heap.hprof | tee shots/heap.txt
