@@ -42,7 +42,9 @@ public class DevPanel : MonoBehaviour
         Button dev = ControlsPanel.MakeButton(root, "DEV", new Vector2(80f, -182f), new Vector2(100f, 58f), Open);
         MapHud.TouchOnly(dev);
         dev.GetComponent<Image>().color = new Color(0.80f, 0.17f, 0.58f, 0.80f);
-        stats = ControlsPanel.Text(root, "", new Vector2(446f, -326f), new Vector2(380f, 112f), 20f, TextAlignmentOptions.TopLeft);
+        RectTransform back = ControlsPanel.Rect(root, "Подложка", new Vector2(446f, -328f), new Vector2(400f, 118f));
+        CombatHud.Img(back, null, new Color(0.01f, 0.02f, 0.03f, 0.58f)).raycastTarget = false;      // палец проходит сквозь цифры к обзору
+        stats = ControlsPanel.Text(back, "", Vector2.zero, new Vector2(380f, 106f), 20f, TextAlignmentOptions.TopLeft);
         corner = root.gameObject;
         corner.SetActive(false);
     }
