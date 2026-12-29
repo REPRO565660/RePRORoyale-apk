@@ -203,6 +203,8 @@ public class Probe : MonoBehaviour
         DevMode.Travel();
         yield return Frames(12);
         float flown = Vector3.Distance(was, p.transform.position);
+        Vector3 goal = m.Pois[System.Array.IndexOf(IslandBuilder.PoiNames, place)] - p.transform.position;
+        goal.y = 0f;
         bool frozen = Mathf.Approximately(left, SafeZone.Instance.TimeLeft);
         int called = DevMode.CallBots();
         MapHud.Toggle();
@@ -211,8 +213,11 @@ public class Probe : MonoBehaviour
         MapHud.Toggle();
         GameSettings.Dev = false;
         yield return Frames(3);
-        Debug.Log("PROBE разработчик: пауза " + stopped + ", бессмертие " + god + ", патроны " + endless + ", перенос в «" + place + "» на " + flown.ToString("0") + " м, на земле " + p.IsGrounded
-            + ", зона стоит " + frozen + ", ботов позвано " + called + ", сборка " + DevMode.Build + ", после выключения помощь снята " + !(DevMode.God || DevMode.Ammo || DevMode.Reveal));
+        GameSettings.Dev = true;
+        bool forgot = !(DevMode.God || DevMode.Ammo || DevMode.Peace || DevMode.ZoneFrozen || DevMode.Reveal);
+        GameSettings.Dev = false;
+        Debug.Log("PROBE разработчик: пауза " + stopped + ", бессмертие " + god + ", патроны " + endless + ", перенос в «" + place + "» на " + flown.ToString("0") + " м, до него " + goal.magnitude.ToString("0") + " м, на земле " + p.IsGrounded
+            + ", зона стоит " + frozen + ", ботов позвано " + called + ", сборка " + DevMode.Build + ", после выключения помощь снята " + forgot);
         p.Health.TakeDamage(9999f, BodyPart.Zone, null);
         Time.captureFramerate = 0;
         yield return new WaitForSecondsRealtime(2.5f);

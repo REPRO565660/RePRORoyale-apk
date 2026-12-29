@@ -23,6 +23,9 @@ public static class DevMode
     public static bool ZoneFrozen { get => freeze && Cheats; set => freeze = value; }
     public static bool Reveal { get => reveal && Cheats; set => reveal = value; }
 
+    /// Режим выключили: в следующий раз помощь не должна включиться сама
+    public static void Off() => god = ammo = peace = freeze = reveal = false;
+
     // ---- Журнал ----
 
     public static int Errors { get; private set; }
@@ -175,12 +178,12 @@ public static class DevMode
             if (!h.IsHuman && !h.IsDead) bots.Add(h);
         bots.Sort((a, b) => (a.transform.position - at).sqrMagnitude.CompareTo((b.transform.position - at).sqrMagnitude));
         int done = 0;
-        foreach (Health h in bots)
+        for (int k = 0; k < 18 && done < 3 && done < bots.Count; k++)
         {
-            if (done == 3) break;
-            Vector3 want = at + p.transform.forward * (14f + done * 4f) + p.transform.right * ((done - 1) * 5f);
-            if (!h.TryGetComponent(out NavMeshAgent agent) || !NavMesh.SamplePosition(want, out NavMeshHit hit, 6f, NavMesh.AllAreas)) continue;
-            if (agent.Warp(hit.position)) done++;
+            float turn = (k + 1) / 2 * 20f * (k % 2 == 0 ? 1f : -1f);     // сначала впереди, потом всё дальше вбок и назад
+            Vector3 want = at + Quaternion.Euler(0f, turn, 0f) * p.transform.forward * (14f + k % 3 * 4f);
+            if (!NavMesh.SamplePosition(want, out NavMeshHit hit, 6f, NavMesh.AllAreas) || hit.position.y > 0.4f) continue;     // не на крышу
+            if (bots[done].TryGetComponent(out NavMeshAgent agent) && agent.Warp(hit.position)) done++;
         }
         return done;
     }

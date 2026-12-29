@@ -62,7 +62,11 @@ public static class GameSettings
     public static bool Dev
     {
         get => PlayerPrefs.GetInt("royale_dev", 0) == 1;
-        set => PlayerPrefs.SetInt("royale_dev", value ? 1 : 0);
+        set
+        {
+            PlayerPrefs.SetInt("royale_dev", value ? 1 : 0);
+            if (!value) DevMode.Off();
+        }
     }
 
     public static bool LeftFire

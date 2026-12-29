@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// Режим разработчика на экране: кнопка DEV с цифрами под мини-картой и окно с помощью и журналом ошибок.
@@ -39,6 +40,7 @@ public class DevPanel : MonoBehaviour
         RectTransform root = CombatHud.Rect(battle, "Разработчик", new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
         MapHud.Own(root);
         Button dev = ControlsPanel.MakeButton(root, "DEV", new Vector2(80f, -182f), new Vector2(100f, 58f), Open);
+        MapHud.TouchOnly(dev);
         dev.GetComponent<Image>().color = new Color(0.80f, 0.17f, 0.58f, 0.80f);
         stats = ControlsPanel.Text(root, "", new Vector2(446f, -326f), new Vector2(380f, 112f), 20f, TextAlignmentOptions.TopLeft);
         corner = root.gameObject;
@@ -163,6 +165,9 @@ public class DevPanel : MonoBehaviour
 
     private void Update()
     {
+        // Окно открыли пальцем, а потом взяли геймпад: крестовине нужна выделенная кнопка
+        if (IsOpen && PadInput.Active && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
+            PadInput.Focus(first.gameObject);
         bool show = DevMode.On;
         if (corner.activeSelf != show) corner.SetActive(show);
         if (!show) return;

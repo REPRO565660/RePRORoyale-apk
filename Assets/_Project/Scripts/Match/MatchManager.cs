@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// Матч: люди и боты на острове, победа — «остался последним».
 /// Три режима: одиночный (игрок и боты), хост по Wi-Fi (хост считает матч), клиент по Wi-Fi (только показывает).
@@ -41,9 +42,10 @@ public class MatchManager : MonoBehaviour
     /// Центры посёлков: для подписей на карте
     public List<Vector3> Pois => island.PoiCenters;
 
-    /// Ближайшая к месту точка высадки: она на земле и не внутри дома
+    /// Место, где можно встать: в середине посёлка перекрёсток без домов. Если там занято — ближайшая точка высадки
     public Vector3 OpenGround(Vector3 near)
     {
+        if (NavMesh.SamplePosition(near, out NavMeshHit hit, 15f, NavMesh.AllAreas) && hit.position.y < 0.4f) return hit.position;
         Vector3 best = near;
         float d = float.MaxValue;
         foreach (Vector3 s in island.SpawnPoints)

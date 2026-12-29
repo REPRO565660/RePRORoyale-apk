@@ -54,7 +54,9 @@ public class MapHud : MonoBehaviour
         Own(frame);
         Image back = CombatHud.Img(frame, null, new Color(0.02f, 0.03f, 0.04f, 0.85f));
         back.raycastTarget = true;
-        frame.gameObject.AddComponent<Button>().onClick.AddListener(Toggle);
+        Button open = frame.gameObject.AddComponent<Button>();
+        open.onClick.AddListener(Toggle);
+        TouchOnly(open);
         RectTransform view = CombatHud.Rect(frame, "Вид", new Vector2(0.5f, 0.5f), Vector2.one * MiniSize, Vector2.zero);
         view.gameObject.AddComponent<RectMask2D>();
         miniMap = Picture(view, MiniSize);
@@ -108,6 +110,9 @@ public class MapHud : MonoBehaviour
         big = root.gameObject;
         big.SetActive(false);
     }
+
+    /// Кнопка только для пальца: крестовина геймпада из открытого окна на неё не уходит
+    internal static void TouchOnly(Button b) => b.navigation = new Navigation { mode = Navigation.Mode.None };
 
     /// Отдельный слой: движение карты не перестраивает остальной интерфейс
     internal static void Own(RectTransform r)

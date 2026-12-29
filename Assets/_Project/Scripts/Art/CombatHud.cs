@@ -380,7 +380,9 @@ public class CombatHud : MonoBehaviour
         s.Back.raycastTarget = true;
         s.Line = Img(Rect(r, "Черта", new Vector2(0.5f, 0f), new Vector2(258f, 5f), new Vector2(0f, 2.5f)), null, Color.clear);
         s.Label = Text(r, "Название", new Vector2(0.5f, 0.5f), new Vector2(246f, 54f), new Vector2(0f, 2f), 22f, TextAlignmentOptions.Center);
-        r.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (inventory != null) inventory.SelectWeapon(index); });
+        Button pick = r.gameObject.AddComponent<Button>();
+        pick.onClick.AddListener(() => { if (inventory != null) inventory.SelectWeapon(index); });
+        MapHud.TouchOnly(pick);
         return s;
     }
 
