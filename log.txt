@@ -1,0 +1,315 @@
+12-29 23:23:22.718  2798  2798 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-29 23:23:22.723  2798  2798 I AndroidRuntime: Using default boot image
+12-29 23:23:22.723  2798  2798 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:23:22.894  2798  2798 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-29 23:23:24.012  1780  3050 I tflite  : Initialized TensorFlow Lite runtime.
+12-29 23:23:24.113  1562  2930 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:23:24.113  1562  2930 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:23:24.113  1562  2930 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:23:24.113  1562  2930 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:23:26.926  2850  2995 I tflite  : Initialized TensorFlow Lite runtime.
+12-29 23:23:26.927  2850  2995 E tflite  : third_party/tensorflow/lite/core/subgraph.cc:903 tensor.data.raw != nullptr was not true.
+12-29 23:23:27.911  2850  2995 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-29 23:23:28.513  2843  2843 I ExoPlayerImpl: Init ec137b6 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-29 23:23:29.851  1562  3108 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:23:29.851  1562  3108 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:23:29.851  1562  3108 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:23:29.851  1562  3108 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:23:32.170  1763  1834 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/SchetchikPro/.pending-1799191412-schetchik_2026-12-28_2026-12-28.xlsx. Uid: 10192
+12-29 23:23:32.209  1763  1834 D MediaProvider: Moving /storage/emulated/0/Download/SchetchikPro/.pending-1799191412-schetchik_2026-12-28_2026-12-28.xlsx to /storage/emulated/0/Download/SchetchikPro/schetchik_2026-12-28_2026-12-28.xlsx
+12-29 23:23:32.451  3740  3740 D nativeloader:   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-29 23:23:32.451  3740  3740 D nativeloader:   com_android_extservices: libtflite_support_classifiers_native.so
+12-29 23:23:37.577  2843  3975 I tflite  : Initialized TensorFlow Lite runtime.
+12-29 23:23:37.629  2843  3975 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-29 23:23:37.680  2843  3975 I tflite  : Replacing 253 out of 266 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 26 partitions for the whole graph.
+12-29 23:23:41.634  4202  4202 D nativeloader:   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-29 23:23:41.634  4202  4202 D nativeloader:   com_android_extservices: libtflite_support_classifiers_native.so
+12-29 23:23:54.885  1562  3814 I GmsDebugLogger: [53] +tflite_dynamite:-1
+12-29 23:24:00.149  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_FULL, gen=0, latest=Bundle[{last_media_sync_generation=13, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:24:00.159  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:24:02.122  1780  4737 I tflite  : Initialized TensorFlow Lite runtime.
+12-29 23:24:04.028  1562  4659 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:24:04.029  1562  4659 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:24:04.029  1562  4659 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:24:04.029  1562  4659 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:24:04.880  1562  1629 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:24:04.880  1562  1629 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:24:04.880  1562  1629 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:24:04.880  1562  1629 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:24:06.247  1562  4849 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:24:06.247  1562  4849 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:24:06.247  1562  4849 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:24:06.247  1562  4849 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:24:06.618  1562  1629 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:24:06.618  1562  1629 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:24:06.618  1562  1629 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:24:06.618  1562  1629 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:24:13.027  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=13, latest=Bundle[{last_media_sync_generation=23, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:24:13.032  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:24:15.070  1562  4405 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-29 23:24:18.563  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=23, latest=Bundle[{last_media_sync_generation=30, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:24:18.572  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:24:23.978  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=30, latest=Bundle[{last_media_sync_generation=37, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:24:23.992  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:24:24.791  2843  2843 I Schetchik: Среднее время кадра: 2174 мс, найдено 2
+12-29 23:24:29.472  2843  3106 I RESULT  : smart memory=11 MB events=2
+12-29 23:24:31.749   909   976 I tflite  : Initialized TensorFlow Lite runtime.
+12-29 23:24:39.854  2843  3106 I RESULT  : smart memory=10 MB events=2
+12-29 23:24:50.220  2843  3106 I RESULT  : smart memory=10 MB events=2
+12-29 23:24:55.807  1562  4928 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-29 23:24:55.807  1562  4928 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-29 23:24:55.807  1562  4928 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-29 23:24:55.807  1562  4928 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-29 23:24:57.968  5480  5544 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-29 23:24:58.007  5480  5544 I ChimeraConfigurator: Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2318189190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:24:58.064  5480  5544 W ZappDownloader: No successful module downloads for requested features [tflite_dynamite].
+12-29 23:24:58.274  5480  5544 I GmsDebugLogger: [83] 1 [tflite_dynamite]
+12-29 23:24:58.375  5480  5544 I ChimeraConfigurator: Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2318189190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:24:58.405  5480  5545 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-29 23:24:58.416  5480  5545 I ChimeraConfigurator: Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2318189190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:24:58.423  5480  5545 W ZappDownloader: No successful module downloads for requested features [tflite_dynamite].
+12-29 23:24:58.426  5480  5545 I GmsDebugLogger: [83] 1 [tflite_dynamite]
+12-29 23:24:58.446  5480  5544 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:24:58.511  5480  5545 I ChimeraConfigurator: Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2318189190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:24:58.531  5480  5544 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-29 23:24:58.549  5480  5544 I ChimeraConfigurator: Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2318189190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:24:58.560  5480  5544 W ZappDownloader: No successful module downloads for requested features [tflite_dynamite].
+12-29 23:24:58.563  5480  5544 I GmsDebugLogger: [83] 1 [tflite_dynamite]
+12-29 23:24:58.567  5480  5544 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-29 23:24:58.575  5480  5544 I ChimeraConfigurator: Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2318189190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:24:58.585  5480  5544 W ZappDownloader: No successful module downloads for requested features [tflite_dynamite].
+12-29 23:24:58.588  5480  5544 I GmsDebugLogger: [83] 1 [tflite_dynamite]
+12-29 23:24:58.599  5480  5551 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:25:00.597  2843  3106 I RESULT  : smart memory=10 MB events=3
+12-29 23:25:05.371  2843  2843 I Schetchik: Среднее время кадра: 1791 мс, найдено 4
+12-29 23:25:08.995  5480  5648 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:25:11.007  2843  3106 I RESULT  : smart memory=10 MB events=4
+12-29 23:25:13.667  5480  5671 I ChimeraConfigurator: Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2318189190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:25:14.237  5480  5669 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-29 23:25:14.378  5480  5669 I ChimeraConfigurator: Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2318189190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-29 23:25:14.402  5480  5669 W ZappDownloader: No successful module downloads for requested features [tflite_dynamite].
+12-29 23:25:14.410  5480  5669 I GmsDebugLogger: [83] 1 [tflite_dynamite]
+12-29 23:25:14.427  5480  5669 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:25:19.869  5480  5550 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:25:21.374  2843  3106 I RESULT  : smart memory=10 MB events=4
+12-29 23:25:23.949  5480  5861 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:25:31.708  2843  3106 I RESULT  : smart memory=10 MB events=7
+12-29 23:25:32.101  2843  2843 I Schetchik: Среднее время кадра: 1254 мс, найдено 2
+12-29 23:25:34.098  5480  5879 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:25:42.114  2843  3106 I RESULT  : smart memory=11 MB events=7
+12-29 23:25:50.241  2843  2843 I Schetchik: Среднее время кадра: 863 мс, найдено 6
+12-29 23:25:52.555  2843  3106 I RESULT  : smart memory=11 MB events=8
+12-29 23:26:00.134  5480  5897 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:26:02.921  2843  3106 I RESULT  : smart memory=11 MB events=9
+12-29 23:26:08.660  2843  2843 I Schetchik: Среднее время кадра: 833 мс, найдено 6
+12-29 23:26:13.270  2843  3106 I RESULT  : smart memory=11 MB events=12
+12-29 23:26:23.701  2843  3106 I RESULT  : smart memory=11 MB events=12
+12-29 23:26:26.950  2843  2843 I Schetchik: Среднее время кадра: 869 мс, найдено 4
+12-29 23:26:34.068  2843  3106 I RESULT  : smart memory=11 MB events=13
+12-29 23:26:44.466  2843  3106 I RESULT  : smart memory=11 MB events=14
+12-29 23:26:45.847  2843  2843 I Schetchik: Среднее время кадра: 851 мс, найдено 6
+12-29 23:26:54.850  2843  3106 I RESULT  : smart memory=11 MB events=15
+12-29 23:26:54.851  2843  3106 I System.out: RESULT smart in=8 out=7
+12-29 23:26:54.852  2843  3106 I RESULT  : smart in=8 out=7
+12-29 23:26:57.884  2843  2843 I Schetchik: Среднее время кадра: 96 мс, найдено 3
+12-29 23:27:01.339  2843  2843 I Schetchik: Среднее время кадра: 93 мс, найдено 5
+12-29 23:27:03.900  2843  2843 I Schetchik: Среднее время кадра: 89 мс, найдено 4
+12-29 23:27:04.062  5480  5958 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:27:06.314  2843  2843 I Schetchik: Среднее время кадра: 85 мс, найдено 5
+12-29 23:27:06.579  2843  3106 I RESULT  : motion memory=14 MB events=16
+12-29 23:27:09.695  2843  2843 I Schetchik: Среднее время кадра: 80 мс, найдено 6
+12-29 23:27:12.321  2843  2843 I Schetchik: Среднее время кадра: 92 мс, найдено 7
+12-29 23:27:14.908  2843  2843 I Schetchik: Среднее время кадра: 87 мс, найдено 5
+12-29 23:27:16.955  2843  3106 I RESULT  : motion memory=15 MB events=16
+12-29 23:27:17.575  2843  2843 I Schetchik: Среднее время кадра: 81 мс, найдено 6
+12-29 23:27:19.882  2843  2843 I Schetchik: Среднее время кадра: 62 мс, найдено 5
+12-29 23:27:22.425  2843  2843 I Schetchik: Среднее время кадра: 85 мс, найдено 6
+12-29 23:27:25.141  2843  2843 I Schetchik: Среднее время кадра: 50 мс, найдено 6
+12-29 23:27:27.433  2843  3106 I RESULT  : motion memory=15 MB events=16
+12-29 23:27:27.662  2843  2843 I Schetchik: Среднее время кадра: 70 мс, найдено 4
+12-29 23:27:30.163  2843  2843 I Schetchik: Среднее время кадра: 73 мс, найдено 3
+12-29 23:27:33.387  2843  2843 I Schetchik: Среднее время кадра: 97 мс, найдено 3
+12-29 23:27:36.023  2843  2843 I Schetchik: Среднее время кадра: 91 мс, найдено 3
+12-29 23:27:37.909  2843  3106 I RESULT  : motion memory=15 MB events=17
+12-29 23:27:38.544  2843  2843 I Schetchik: Среднее время кадра: 84 мс, найдено 4
+12-29 23:27:41.061  2843  2843 I Schetchik: Среднее время кадра: 84 мс, найдено 4
+12-29 23:27:44.281  2843  2843 I Schetchik: Среднее время кадра: 58 мс, найдено 6
+12-29 23:27:46.573  2843  2843 I Schetchik: Среднее время кадра: 80 мс, найдено 3
+12-29 23:27:48.265  2843  3106 I RESULT  : motion memory=14 MB events=17
+12-29 23:27:49.248  2843  2843 I Schetchik: Среднее время кадра: 85 мс, найдено 3
+12-29 23:27:52.447  2843  2843 I Schetchik: Среднее время кадра: 65 мс, найдено 3
+12-29 23:27:55.019  2843  2843 I Schetchik: Среднее время кадра: 77 мс, найдено 6
+12-29 23:27:57.543  2843  2843 I Schetchik: Среднее время кадра: 83 мс, найдено 6
+12-29 23:27:58.625  2843  3106 I RESULT  : motion memory=14 MB events=18
+12-29 23:28:00.063  2843  2843 I Schetchik: Среднее время кадра: 91 мс, найдено 6
+12-29 23:28:03.147  2843  2843 I Schetchik: Среднее время кадра: 43 мс, найдено 4
+12-29 23:28:05.393  2843  2843 I Schetchik: Среднее время кадра: 72 мс, найдено 3
+12-29 23:28:07.674  2843  2843 I Schetchik: Среднее время кадра: 74 мс, найдено 3
+12-29 23:28:08.964  2843  3106 I RESULT  : motion memory=15 MB events=19
+12-29 23:28:10.769  2843  2843 I Schetchik: Среднее время кадра: 63 мс, найдено 3
+12-29 23:28:13.315  2843  2843 I Schetchik: Среднее время кадра: 69 мс, найдено 3
+12-29 23:28:15.928  2843  2843 I Schetchik: Среднее время кадра: 85 мс, найдено 3
+12-29 23:28:18.311  2843  2843 I Schetchik: Среднее время кадра: 83 мс, найдено 3
+12-29 23:28:19.282  2843  3106 I RESULT  : motion memory=14 MB events=19
+12-29 23:28:21.747  2843  2843 I Schetchik: Среднее время кадра: 78 мс, найдено 4
+12-29 23:28:24.152  2843  2843 I Schetchik: Среднее время кадра: 81 мс, найдено 3
+12-29 23:28:26.656  2843  2843 I Schetchik: Среднее время кадра: 80 мс, найдено 4
+12-29 23:28:27.395  5480  6018 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:28:29.682  2843  3106 I RESULT  : motion memory=14 MB events=20
+12-29 23:28:29.713  2843  2843 I Schetchik: Среднее время кадра: 64 мс, найдено 4
+12-29 23:28:32.153  2843  2843 I Schetchik: Среднее время кадра: 75 мс, найдено 4
+12-29 23:28:34.670  2843  2843 I Schetchik: Среднее время кадра: 84 мс, найдено 3
+12-29 23:28:37.921  2843  2843 I Schetchik: Среднее время кадра: 53 мс, найдено 6
+12-29 23:28:40.091  2843  3106 I RESULT  : motion memory=15 MB events=21
+12-29 23:28:40.456  2843  2843 I Schetchik: Среднее время кадра: 87 мс, найдено 6
+12-29 23:28:42.956  2843  2843 I Schetchik: Среднее время кадра: 80 мс, найдено 5
+12-29 23:28:46.087  2843  2843 I Schetchik: Среднее время кадра: 44 мс, найдено 4
+12-29 23:28:48.312  2843  2843 I Schetchik: Среднее время кадра: 71 мс, найдено 5
+12-29 23:28:50.469  2843  3106 I RESULT  : motion memory=15 MB events=22
+12-29 23:28:50.843  2843  2843 I Schetchik: Среднее время кадра: 87 мс, найдено 3
+12-29 23:28:54.063  2843  2843 I Schetchik: Среднее время кадра: 66 мс, найдено 3
+12-29 23:28:56.266  2843  2843 I Schetchik: Среднее время кадра: 62 мс, найдено 3
+12-29 23:28:59.014  2843  2843 I Schetchik: Среднее время кадра: 99 мс, найдено 3
+12-29 23:29:00.891  2843  3106 I RESULT  : motion memory=15 MB events=22
+12-29 23:29:01.525  2843  2843 I Schetchik: Среднее время кадра: 87 мс, найдено 4
+12-29 23:29:04.677  2843  2843 I Schetchik: Среднее время кадра: 43 мс, найдено 3
+12-29 23:29:07.228  2843  2843 I Schetchik: Среднее время кадра: 83 мс, найдено 1
+12-29 23:29:09.770  2843  2843 I Schetchik: Среднее время кадра: 78 мс, найдено 3
+12-29 23:29:11.209  2843  3106 I RESULT  : motion memory=14 MB events=22
+12-29 23:29:13.029  2843  2843 I Schetchik: Среднее время кадра: 67 мс, найдено 6
+12-29 23:29:15.363  2843  2843 I Schetchik: Среднее время кадра: 77 мс, найдено 7
+12-29 23:29:18.123  2843  2843 I Schetchik: Среднее время кадра: 93 мс, найдено 6
+12-29 23:29:21.579  2843  3106 I RESULT  : motion memory=14 MB events=23
+12-29 23:29:21.600  2843  2843 I Schetchik: Среднее время кадра: 76 мс, найдено 4
+12-29 23:29:24.066  2843  2843 I Schetchik: Среднее время кадра: 77 мс, найдено 4
+12-29 23:29:26.567  2843  2843 I Schetchik: Среднее время кадра: 75 мс, найдено 3
+12-29 23:29:29.502  2843  2843 I Schetchik: Среднее время кадра: 73 мс, найдено 2
+12-29 23:29:31.839  2843  2843 I Schetchik: Среднее время кадра: 69 мс, найдено 3
+12-29 23:29:31.952  2843  3106 I RESULT  : motion memory=14 MB events=25
+12-29 23:29:31.955  2843  3106 I RESULT  : motion=10 frames=187
+12-29 23:29:34.431  2843  2843 I Schetchik: Среднее время кадра: 73 мс, найдено 3
+12-29 23:29:39.165  2843  2843 I Schetchik: Среднее время кадра: 132 мс, найдено 2
+12-29 23:29:40.635  1763  1835 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/SchetchikPro/.pending-1799191780-trevoga_2026-12-29_23-29-35.mp4. Uid: 10192
+12-29 23:29:44.812  2843  2843 I Schetchik: Среднее время кадра: 213 мс, найдено 5
+12-29 23:29:45.726  1763  1835 D MediaProvider: Moving /storage/emulated/0/Movies/SchetchikPro/.pending-1799191780-trevoga_2026-12-29_23-29-35.mp4 to /storage/emulated/0/Movies/SchetchikPro/trevoga_2026-12-29_23-29-35.mp4
+12-29 23:29:48.752  2843  2843 I Schetchik: Среднее время кадра: 107 мс, найдено 5
+12-29 23:29:51.865  2843  2843 I Schetchik: Среднее время кадра: 115 мс, найдено 6
+12-29 23:29:53.118  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=37, latest=Bundle[{last_media_sync_generation=62, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:29:53.133  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:29:55.729  2843  2843 I Schetchik: Среднее время кадра: 100 мс, найдено 5
+12-29 23:29:59.036  2843  2843 I Schetchik: Среднее время кадра: 122 мс, найдено 6
+12-29 23:30:01.824  2843  2843 I Schetchik: Среднее время кадра: 106 мс, найдено 5
+12-29 23:30:05.029  2843  2843 I Schetchik: Среднее время кадра: 52 мс, найдено 5
+12-29 23:30:07.920  2843  2843 I Schetchik: Среднее время кадра: 100 мс, найдено 4
+12-29 23:30:10.787  2843  2843 I Schetchik: Среднее время кадра: 112 мс, найдено 4
+12-29 23:30:13.945  2843  2843 I Schetchik: Среднее время кадра: 51 мс, найдено 3
+12-29 23:30:15.433  2843  2843 I ExoPlayerImpl: Init aaac82 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-29 23:30:15.447  2843  2843 I ExoPlayerImpl: Release ec137b6 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.exoplayer.rtsp, media3.datasource, media3.extractor]
+12-29 23:30:15.663  2843  6373 I tflite  : Replacing 253 out of 266 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 26 partitions for the whole graph.
+12-29 23:30:24.171  2843  2843 I ExoPlayerImpl: Init ca4b92e [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-29 23:30:24.238  2843  2843 I ExoPlayerImpl: Release aaac82 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.exoplayer.rtsp, media3.datasource, media3.extractor]
+12-29 23:30:28.654  2843  2843 I Schetchik: Среднее время кадра: 104 мс, найдено 3
+12-29 23:30:29.125  2843  3106 D UiDevice: Executing shell command: ls -l /sdcard/Movies/SchetchikPro /sdcard/Download/SchetchikPro
+12-29 23:30:29.139  2843  3106 I RESULT  : /sdcard/Download/SchetchikPro:
+12-29 23:30:29.139  2843  3106 I RESULT  : total 8
+12-29 23:30:29.139  2843  3106 I RESULT  : -rwxrwx--- 1 u0_a186 media_rw 2906 2026-12-29 23:23 schetchik_2026-12-28_2026-12-28.xlsx
+12-29 23:30:29.139  2843  3106 I RESULT  : 
+12-29 23:30:29.139  2843  3106 I RESULT  : /sdcard/Movies/SchetchikPro:
+12-29 23:30:29.139  2843  3106 I RESULT  : total 2156
+12-29 23:30:29.139  2843  3106 I RESULT  : -rwxrwx--- 1 u0_a186 media_rw 2198725 2026-12-29 23:29 trevoga_2026-12-29_23-29-35.mp4
+12-29 23:30:31.311  2843  2843 I Schetchik: Среднее время кадра: 86 мс, найдено 6
+12-29 23:30:33.902  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=62, latest=Bundle[{last_media_sync_generation=109, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:30:33.904  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:30:34.452  2843  2843 I Schetchik: Среднее время кадра: 43 мс, найдено 5
+12-29 23:30:38.733  2843  2843 I Schetchik: Среднее время кадра: 121 мс, найдено 5
+12-29 23:30:39.467  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=109, latest=Bundle[{last_media_sync_generation=116, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:30:39.477  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:30:40.776  2843  2843 I Schetchik: Среднее время кадра: 18 мс, найдено 3
+12-29 23:30:43.103  2843  2843 I Schetchik: Среднее время кадра: 21 мс, найдено 3
+12-29 23:30:45.120  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 5
+12-29 23:30:45.505  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_INCREMENTAL, gen=116, latest=Bundle[{last_media_sync_generation=123, media_collection_id=1407:e06bf8f3-3cf8-4156-bb31-0102e6212909:external_primary}]}
+12-29 23:30:45.509  1763  1929 D PickerSyncController:    RESULT=SyncRequestParams{type=MEDIA_RESET, gen=0, latest=null}
+12-29 23:30:47.148  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 5
+12-29 23:30:49.142  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 3
+12-29 23:30:52.049  2843  2843 I Schetchik: Среднее время кадра: 8 мс, найдено 4
+12-29 23:30:54.078  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 4
+12-29 23:30:56.088  2843  2843 I Schetchik: Среднее время кадра: 14 мс, найдено 3
+12-29 23:30:58.103  2843  2843 I Schetchik: Среднее время кадра: 14 мс, найдено 5
+12-29 23:31:01.039  2843  2843 I Schetchik: Среднее время кадра: 11 мс, найдено 6
+12-29 23:31:03.074  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 5
+12-29 23:31:05.096  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 3
+12-29 23:31:07.102  2843  2843 I Schetchik: Среднее время кадра: 16 мс, найдено 5
+12-29 23:31:09.419  2843  2843 I Schetchik: Среднее время кадра: 15 мс, найдено 3
+12-29 23:31:11.436  2843  2843 I Schetchik: Среднее время кадра: 11 мс, найдено 4
+12-29 23:31:13.452  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 5
+12-29 23:31:15.489  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 5
+12-29 23:31:18.419  2843  2843 I Schetchik: Среднее время кадра: 15 мс, найдено 5
+12-29 23:31:20.428  2843  2843 I Schetchik: Среднее время кадра: 14 мс, найдено 6
+12-29 23:31:22.441  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 7
+12-29 23:31:24.462  2843  2843 I Schetchik: Среднее время кадра: 14 мс, найдено 5
+12-29 23:31:27.392  2843  2843 I Schetchik: Среднее время кадра: 19 мс, найдено 5
+12-29 23:31:29.435  2843  2843 I Schetchik: Среднее время кадра: 16 мс, найдено 3
+12-29 23:31:30.328  5480  6503 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-29 23:31:31.438  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 4
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal: Playback error
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:   androidx.media3.exoplayer.ExoPlaybackException: Source error
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.handleIoException(ExoPlayerImplInternal.java:737)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.handleMessage(ExoPlayerImplInternal.java:713)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at android.os.Handler.dispatchMessage(Handler.java:102)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at android.os.Looper.loopOnce(Looper.java:205)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at android.os.Looper.loop(Looper.java:294)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at android.os.HandlerThread.run(HandlerThread.java:67)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:   Caused by: java.net.ConnectException: failed to connect to /192.168.1.64 (port 554) from /:: (port 58832): connect failed: ECONNREFUSED (Connection refused)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.IoBridge.connect(IoBridge.java:187)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.PlainSocketImpl.socketConnect(PlainSocketImpl.java:142)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.AbstractPlainSocketImpl.doConnect(AbstractPlainSocketImpl.java:390)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.AbstractPlainSocketImpl.connectToAddress(AbstractPlainSocketImpl.java:230)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.AbstractPlainSocketImpl.connect(AbstractPlainSocketImpl.java:212)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.SocksSocketImpl.connect(SocksSocketImpl.java:436)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.Socket.connect(Socket.java:646)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.Socket.connect(Socket.java:595)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.Socket.<init>(Socket.java:475)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at java.net.Socket.<init>(Socket.java:243)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at javax.net.DefaultSocketFactory.createSocket(SocketFactory.java:279)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.rtsp.RtspClient.getSocket(RtspClient.java:321)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.rtsp.RtspClient.start(RtspClient.java:211)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.rtsp.RtspMediaPeriod.prepare(RtspMediaPeriod.java:160)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.source.MaskingMediaPeriod.prepare(MaskingMediaPeriod.java:148)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.MediaPeriodHolder.prepare(MediaPeriodHolder.java:523)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.maybeUpdateLoadingPeriod(ExoPlayerImplInternal.java:2220)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.updatePeriods(ExoPlayerImplInternal.java:2204)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.doSomeWork(ExoPlayerImplInternal.java:1104)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.handleMessage(ExoPlayerImplInternal.java:562)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       ... 4 more
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:   Caused by: android.system.ErrnoException: connect failed: ECONNREFUSED (Connection refused)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.Linux.connect(Native Method)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.ForwardingOs.connect(ForwardingOs.java:201)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.BlockGuardOs.connect(BlockGuardOs.java:158)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.ForwardingOs.connect(ForwardingOs.java:201)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.IoBridge.connectErrno(IoBridge.java:201)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       at libcore.io.IoBridge.connect(IoBridge.java:179)
+12-29 23:31:33.280  2843  6367 E ExoPlayerImplInternal:       ... 23 more
+12-29 23:31:33.455  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 3
+12-29 23:31:36.371  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 5
+12-29 23:31:38.430  2843  2843 I Schetchik: Среднее время кадра: 15 мс, найдено 5
+12-29 23:31:40.430  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 4
+12-29 23:31:42.441  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 5
+12-29 23:31:45.650  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 3
+12-29 23:31:47.659  2843  2843 I Schetchik: Среднее время кадра: 8 мс, найдено 4
+12-29 23:31:49.692  2843  2843 I Schetchik: Среднее время кадра: 18 мс, найдено 5
+12-29 23:31:51.714  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 3
+12-29 23:31:54.329  2843  2843 I Schetchik: Среднее время кадра: 11 мс, найдено 5
+12-29 23:31:56.348  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 5
+12-29 23:31:58.381  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 4
+12-29 23:32:00.408  2843  2843 I Schetchik: Среднее время кадра: 17 мс, найдено 4
+12-29 23:32:03.338  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 4
+12-29 23:32:05.350  2843  2843 I Schetchik: Среднее время кадра: 11 мс, найдено 4
+12-29 23:32:07.376  2843  2843 I Schetchik: Среднее время кадра: 13 мс, найдено 4
+12-29 23:32:09.405  2843  2843 I Schetchik: Среднее время кадра: 16 мс, найдено 4
+12-29 23:32:12.326  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 3
+12-29 23:32:14.334  2843  2843 I Schetchik: Среднее время кадра: 10 мс, найдено 2
+12-29 23:32:16.349  2843  2843 I Schetchik: Среднее время кадра: 12 мс, найдено 3
+12-29 23:32:18.359  2843  2843 I Schetchik: Среднее время кадра: 9 мс, найдено 3
+12-29 23:32:20.518  2843  3106 I RESULT  : small window +5
+12-29 23:32:21.752  2843  2843 I Schetchik: Среднее время кадра: 39 мс, найдено 4
+12-29 23:32:23.544  2798  2798 I AndroidRuntime: VM exiting with result code 0.
