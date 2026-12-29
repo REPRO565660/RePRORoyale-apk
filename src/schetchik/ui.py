@@ -19,7 +19,7 @@ from .counting import BOX, KINDS, MANY, ONE, PERSON, SACK, Box, Line, is_work_ho
 from .storage import Camera, Db, Settings, data_dir, day_text
 from .vision import CONNECTING, DENIED, LIVE, LOST, CameraWorker, save_clip, save_jpeg
 
-VERSION = "1.0"
+VERSION = "1.0.1"
 COLOR = {PERSON: "#3F8CFF", BOX: "#F09A2A", SACK: "#22B07D"}
 LIGHT = dict(screen="#F5F5F7", card="#FFFFFF", field="#ECECEF", text="#101012", sub="#62626A", blue="#0A66E8", on="#FFFFFF", green="#0B8457", red="#C9281C")
 DARK = dict(screen="#000000", card="#1C1C1F", field="#2B2B2F", text="#F2F2F4", sub="#A0A0A8", blue="#5B9DFF", on="#000000", green="#4CD39B", red="#FF7B70")

@@ -10,7 +10,7 @@ from collections import deque
 from pathlib import Path
 from urllib.parse import urlsplit
 
-os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp|fflags;nobuffer|timeout;8000000")
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp|timeout;8000000")
 import cv2
 import numpy as np
 
@@ -20,7 +20,7 @@ CONNECTING, LIVE, LOST, DENIED = "connecting", "live", "lost", "denied"
 
 
 def resource(name):
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "assets" / name
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])) / "assets" / name
 
 
 def probe(cam, timeout=6):

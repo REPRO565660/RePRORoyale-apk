@@ -20,6 +20,7 @@ def test_everything(tmp_path):
     w = ui.MainWindow(data_dir()); w.show()
     down = Line(.5, .03, .5, .97)
     smart = resource("efficientdet_lite0.tflite").exists()
+    assert smart or not os.environ.get("CI"), "Нет модели людей"
     s = w.settings; s.options.collect = s.options.clips = s.options.web = True; s.options.theme = "light"
     rtsp = os.environ.get("RTSP")
     if rtsp:

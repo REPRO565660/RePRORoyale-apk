@@ -67,4 +67,4 @@ jobs:
         with: { name: SchetchikPro-Setup, path: dist/SchetchikPro-Setup.exe }
       - name: Выложить установщик
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "schetchik-pc-${{ github.run_number }}" dist/SchetchikPro-Setup.exe --target "$GITHUB_SHA" --title "Счётчик Pro для ПК 1.0, сборка ${{ github.run_number }}" --notes "Windows 10 и 11, 64 бита" --prerelease --latest=false
+        run: gh release create "schetchik-pc-${{ github.run_number }}" dist/SchetchikPro-Setup.exe --target "$GITHUB_SHA" --title "Счётчик Pro для ПК 1.0.1, сборка ${{ github.run_number }}" --notes "Windows 10 и 11, 64 бита" --prerelease --latest=false

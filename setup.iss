@@ -1,7 +1,7 @@
 [Setup]
 AppId={{6E0B3C52-6C1B-4B0B-9C43-5C0B7A5E2F18}
 AppName=Счётчик Pro
-AppVersion=1.0
+AppVersion=1.0.1
 AppPublisher=REPRO5656
 DefaultDirName={autopf}\SchetchikPro
 PrivilegesRequired=lowest
