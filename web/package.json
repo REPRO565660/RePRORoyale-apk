@@ -1,0 +1,1 @@
+{"name":"gorod-slov","private":true,"type":"module","dependencies":{"three":"0.188.0","@fontsource-variable/nunito":"^6"},"devDependencies":{"esbuild":"^0.28"}}

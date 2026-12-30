@@ -1,0 +1,5 @@
+import { build } from 'esbuild'; import fs from 'fs';
+const F = 'node_modules/@fontsource-variable/nunito/files/nunito-', R = { latin: 'U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212', cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116', 'cyrillic-ext': 'U+0460-052F,U+1C80-1C88,U+20B4' };
+const css = Object.entries(R).map(([k, r]) => `@font-face{font-family:Nunito;font-weight:200 1000;src:url(data:font/woff2;base64,${fs.readFileSync(F + k + '-wght-normal.woff2').toString('base64')}) format('woff2');unicode-range:${r}}`).join('') + fs.readFileSync('src/style.css', 'utf8');
+await build({ entryPoints: ['src/app.js'], bundle: true, minify: true, target: 'chrome87', outfile: 'www/app.js', legalComments: 'none' }); fs.writeFileSync('www/style.css', css);
+fs.writeFileSync('www/index.html', `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Город слов</title><link rel="stylesheet" href="style.css"></head><body><canvas id="city" style="visibility:hidden"></canvas><main id="app"></main><script src="app.js"></script></body></html>`);

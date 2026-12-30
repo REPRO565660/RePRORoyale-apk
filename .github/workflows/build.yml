@@ -1,0 +1,63 @@
+name: Город слов APK
+on:
+  push: { branches: [gorod-slov] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: node tools/voice.mjs
+      - id: snd
+        uses: actions/cache@v4
+        with: { path: "web/www/snd\nvoice.txt", key: "snd-${{ hashFiles('voice.json', 'tools/voice.py') }}" }
+      - name: Озвучка
+        if: steps.snd.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip -q install 'piper-tts<2' faster-whisper
+          V=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx
+          curl -fsSL $V -o voice.onnx && curl -fsSL $V.json -o voice.onnx.json
+          python tools/voice.py
+      - name: Игра
+        working-directory: web
+        run: npm i --no-audit --no-fund && node srs.test.mjs && node build.mjs && mkdir -p ../app/src/main/assets && cp -r www ../app/src/main/assets/
+      - run: gradle --no-daemon assembleDebug assembleRelease
+      - name: Проверить подпись и разрешения
+        run: |
+          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); A=app/build/outputs/apk/release/app-release.apk
+          $B/apksigner verify --verbose $A; $B/aapt dump badging $A | grep -E 'package|sdk|Sdk|permission|label' | head; ls -l $A; cp $A gorod-slov.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Запуск на эмуляторе
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/emu.sh
+      - name: Снимки и озвучка в отдельную ветку
+        if: always()
+        run: |
+          mkdir -p shots && cp voice.txt shots/ || true; cp -r web/www/snd shots/ || true
+          cd shots && git init -q -b gorod-slov-ekrany && git add -A
+          git -c user.name=proverka -c user.email=noreply@github.com commit -qm "Проверка ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gorod-slov-ekrany
+      - name: Выложить APK
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "gorod-slov-${{ github.run_number }}" gorod-slov.apk --target "$GITHUB_SHA" --title "Город слов 1.0, сборка ${{ github.run_number }}" --notes "Английский для детей 4–12 лет. Район «Зоопарк», 20 слов. Русский и таджикский." --prerelease --latest=false

@@ -1,0 +1,9 @@
+import * as T from 'three'; import { make, ANIMALS } from './animals.js';
+const N = 512, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(N, N); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NoToneMapping;
+const s = new T.Scene(), cam = new T.PerspectiveCamera(22, 1, .1, 60); s.add(new T.HemisphereLight('#ffffff', '#c9a98e', 1.9)); const d = new T.DirectionalLight('#fff3dd', 2.3); d.position.set(4, 7, 5); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.radius = 6; d.shadow.normalBias = .03; Object.assign(d.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); s.add(d, d.target); const f = new T.DirectionalLight('#bfe0ff', .8); f.position.set(-4, 3, -3); s.add(f);
+const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .62 });
+window.shot = (id, pose) => { const g = make(id, 2, pose), m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; s.add(m); const yaw = id === 'fish' ? 1.15 : id === 'kiko' ? .5 : .78, dir = new T.Vector3(Math.cos(yaw), .22, Math.sin(yaw)).normalize();
+  // кадр ровно по силуэту
+  const p = g.attributes.position, up = new T.Vector3(0, 1, 0), right = new T.Vector3().crossVectors(up, dir).normalize(), u2 = new T.Vector3().crossVectors(dir, right); let a = [1e9, -1e9, 1e9, -1e9]; const v = new T.Vector3(); for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i); const x = v.dot(right), y = v.dot(u2); a = [Math.min(a[0], x), Math.max(a[1], x), Math.min(a[2], y), Math.max(a[3], y)]; }
+  const c = right.clone().multiplyScalar((a[0] + a[1]) / 2).add(u2.clone().multiplyScalar((a[2] + a[3]) / 2)), h = Math.max(a[1] - a[0], a[3] - a[2]) * .56; cam.position.copy(c).addScaledVector(dir, h / Math.tan(11 * Math.PI / 180) + .6); cam.lookAt(c); r.render(s, cam); const o = r.domElement.toDataURL('image/webp', .88); s.remove(m); g.dispose(); return o; };
+window.ids = Object.keys(ANIMALS);

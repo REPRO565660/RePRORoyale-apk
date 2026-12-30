@@ -1,0 +1,1 @@
+import { W } from '../web/src/data.js'; import fs from 'fs'; const o = { ok_1: 'Great!', ok_2: 'Well done!', ok_3: 'Good job!' }; for (const i in W) { o['w_' + i] = i[0].toUpperCase() + i.slice(1) + '.'; o['p_' + i] = W[i][2] + '.'; o['r_' + i] = W[i][5]; } fs.writeFileSync('voice.json', JSON.stringify(o));

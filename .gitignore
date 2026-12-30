@@ -1,0 +1,14 @@
+node_modules/
+package-lock.json
+build/
+.gradle/
+app/src/main/assets/www/
+web/www/app.js
+web/www/style.css
+web/www/index.html
+wav/
+shots/
+/voice.json
+/voice.onnx*
+/voice.txt
+__pycache__/
