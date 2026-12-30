@@ -25,9 +25,9 @@ jobs:
         if: steps.snd.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip -q install 'piper-tts<2' faster-whisper
-          V=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx
-          curl -fsSL $V -o voice.onnx && curl -fsSL $V.json -o voice.onnx.json
+          pip -q install kokoro-onnx faster-whisper soundfile
+          V=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -fsSL $V/kokoro-v1.0.onnx -o kokoro.onnx && curl -fsSL $V/voices-v1.0.bin -o voices.bin
           python tools/voice.py
       - name: Игра
         working-directory: web
@@ -60,4 +60,4 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gorod-slov-ekrany
       - name: Выложить APK
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "gorod-slov-${{ github.run_number }}" gorod-slov.apk --target "$GITHUB_SHA" --title "Город слов 1.0, сборка ${{ github.run_number }}" --notes "Английский для детей 4–12 лет. Район «Зоопарк», 20 слов. Русский и таджикский." --prerelease --latest=false
+        run: gh release create "gorod-slov-${{ github.run_number }}" gorod-slov.apk --target "$GITHUB_SHA" --title "Город слов 1.0.1, сборка ${{ github.run_number }}" --notes "Английский для детей 4–12 лет. Район «Зоопарк», 20 слов. Русский и таджикский." --prerelease --latest=false

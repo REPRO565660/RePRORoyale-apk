@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'tj.repro.gorodslov'
     compileSdk 35
-    defaultConfig { applicationId 'tj.repro.gorodslov'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+    defaultConfig { applicationId 'tj.repro.gorodslov'; minSdk 26; targetSdk 35; versionCode 2; versionName '1.0.1' }
     // Постоянный тестовый ключ: новая сборка ставится поверх старой. Для Google Play нужен свой секретный ключ.
     signingConfigs { test { storeFile file('test.keystore'); storePassword 'android'; keyAlias 'gorodslov'; keyPassword 'android' } }
     buildTypes { debug { signingConfig signingConfigs.test }; release { signingConfig signingConfigs.test; minifyEnabled false } }

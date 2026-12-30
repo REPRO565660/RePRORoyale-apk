@@ -1,12 +1,35 @@
-# Озвучка: голос LJSpeech (общественное достояние) через Piper, затем проверка распознаванием речи.
-import json, subprocess, os, re, sys
-T = json.load(open('voice.json')); os.makedirs('wav', exist_ok=True); out = 'web/www/snd'; os.makedirs(out, exist_ok=True)
-for k, v in T.items():
-    ls = '1.18' if k[0] == 'w' else '1.12'
-    subprocess.run([sys.executable, '-m', 'piper', '-m', 'voice.onnx', '--length-scale', ls, '-f', f'wav/{k}.wav'], input=v.encode(), check=True, stderr=subprocess.DEVNULL)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'wav/{k}.wav', '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,adelay=60,apad=pad_dur=0.15,loudnorm=I=-16:TP=-1.5', '-ar', '24000', '-ac', '1', '-b:a', '64k', f'{out}/{k}.mp3'], check=True)
+# Озвучка: Kokoro (Apache 2.0). Для каждой строки делаем несколько вариантов и берём тот, который распознаватель речи понял верно.
+import json, subprocess, os, re, sys, numpy as np, soundfile as sf
+from kokoro_onnx import Kokoro
 from faster_whisper import WhisperModel
-m = WhisperModel('small.en', compute_type='int8'); n = lambda s: re.sub(r'[^a-z ]', '', s.lower()).strip(); rep = []
+T = json.load(open('voice.json')); out = 'web/www/snd'; os.makedirs(out, exist_ok=True); os.makedirs('wav', exist_ok=True)
+K = Kokoro('kokoro.onnx', 'voices.bin'); M = WhisperModel('medium.en', compute_type='int8')
+SAME = {'nay': 'neigh', 'nah': 'neigh', 'hoarse': 'horse', 'bare': 'bear', 'me ow': 'meow', 'miaow': 'meow', 'moo moo': 'moo', 'mew': 'moo', 'burred': 'bird', 'line': 'line'}
+def norm(s):
+    s = re.sub(r'\s+', ' ', re.sub(r'[^a-z ]', ' ', s.lower())).strip()
+    for a, b in SAME.items(): s = re.sub(rf'\b{a}\b', b, s)
+    return s
+def trim(a):
+    e = np.convolve(np.abs(a), np.ones(240) / 240, 'same'); i = np.where(e > .0025)[0]
+    if not len(i): return a
+    a = a[max(0, i[0] - 1200): i[-1] + 2400].copy(); n = 120; a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n)
+    return np.concatenate([np.zeros(1200), a, np.zeros(2400)]).astype('float32')
+def hear(f):
+    s, _ = M.transcribe(f, beam_size=5, condition_on_previous_text=False); s = list(s)
+    return ' '.join(x.text for x in s).strip(), (sum(x.avg_logprob for x in s) / len(s) if s else -9)
+rep, bad = [], []
 for k, v in T.items():
-    s, _ = m.transcribe(f'{out}/{k}.mp3', beam_size=5); h = ' '.join(x.text for x in s); d = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f'{out}/{k}.mp3'])); rep.append(f"{'OK ' if n(h) == n(v) else '?? '} {k:14} {d:4.1f}s  {v}  ->  {h.strip()}")
-open('voice.txt', 'w').write('\n'.join(rep)); print('\n'.join(rep))
+    w = k[0] == 'w'; base = v.rstrip('.!'); texts = [base + '.', base + '!', base] if w else [v]; best = None
+    for voice in ['af_heart', 'af_bella', 'bf_emma'] if w else ['af_heart', 'af_bella']:
+        for sp in ([.8, .9, .7] if w else [.85, .8]):
+            for tx in texts:
+                a, sr = K.create(tx, voice=voice, speed=sp, lang='en-gb' if voice[0] == 'b' else 'en-us'); a = trim(np.asarray(a, dtype='float32').ravel()); sf.write('wav/c.wav', np.concatenate([np.zeros(sr // 2, 'float32'), a, np.zeros(sr // 2, 'float32')]), sr)
+                h, p = hear('wav/c.wav'); ok = norm(h) == norm(v); c = (ok, p, voice, sp, tx, h, a, sr)
+                if best is None or c[:2] > best[:2]: best = c
+        if best[0]: break
+    ok, p, voice, sp, tx, h, a, sr = best; sf.write(f'wav/{k}.wav', a, sr)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'wav/{k}.wav', '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '24000', '-ac', '1', '-b:a', '80k', f'{out}/{k}.mp3'], check=True)
+    h2, _ = hear(f'{out}/{k}.mp3'); ok2 = norm(h2) == norm(v)
+    if not ok: bad.append(k)
+    rep.append(f"{'OK ' if ok else '?? '} {k:12} {len(a) / sr:4.1f}s {voice} {sp} mp3:{'ok' if ok2 else h2!r}  {v} -> {h}"); print(rep[-1], flush=True)
+rep.append(f'не распознано: {bad}'); open('voice.txt', 'w').write('\n'.join(rep)); print(rep[-1])

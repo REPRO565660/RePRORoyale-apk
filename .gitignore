@@ -12,3 +12,5 @@ shots/
 /voice.onnx*
 /voice.txt
 __pycache__/
+/kokoro.onnx
+/voices.bin
