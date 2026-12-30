@@ -18,11 +18,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: node tools/voice.mjs
-      - id: snd
-        uses: actions/cache@v4
-        with: { path: "web/www/snd\nvoice.txt", key: "snd-${{ hashFiles('voice.json', 'tools/voice.py') }}" }
       - name: Озвучка
-        if: steps.snd.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip -q install kokoro-onnx faster-whisper soundfile
@@ -60,4 +56,4 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gorod-slov-ekrany
       - name: Выложить APK
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "gorod-slov-${{ github.run_number }}" gorod-slov.apk --target "$GITHUB_SHA" --title "Город слов 1.0.1, сборка ${{ github.run_number }}" --notes "Английский для детей 4–12 лет. Район «Зоопарк», 20 слов. Русский и таджикский." --prerelease --latest=false
+        run: gh release create "gorod-slov-${{ github.run_number }}" gorod-slov.apk --target "$GITHUB_SHA" --title "Город слов 1.0.2, сборка ${{ github.run_number }}" --notes "Английский для детей 4–12 лет. Район «Зоопарк», 20 слов. Русский и таджикский." --prerelease --latest=false
