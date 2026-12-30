@@ -1,0 +1,2 @@
+OK  w_fish        0.7s af_heart 0.9 mp3:'ok'  Fish. -> Fish
+не распознано: []
