@@ -51,7 +51,7 @@ class LiveTest {
         tools.uiAutomation.grantRuntimePermission(tools.targetContext.packageName, "android.permission.POST_NOTIFICATIONS")
         tools.runOnMainSync {
             core.store.saveCamera(CameraConfig("10.0.2.2", 8554, "admin", "Test#1234", customPath = "cam", name = "Дверь", line = GateLine(0.5f, 0.05f, 0.5f, 0.98f)))
-            core.store.change { it.copy(theme = 1, collect = true, clips = true, web = true, lastReport = LocalDate.now().minusDays(1).toString()) }
+            core.store.change { it.copy(theme = 1, countCargo = false, collect = true, clips = true, web = true, lastReport = LocalDate.now().minusDays(1).toString()) }
         }
         tools.targetContext.startActivity(Intent(tools.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 

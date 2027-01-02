@@ -59,6 +59,7 @@ private fun SettingsPage(core: Core, onSaved: () -> Unit, onTrain: () -> Unit) =
 
     Panel("Подсчёт") {
         Toggle("Считать людей", on = o.countPeople) { v -> core.store.change { it.copy(countPeople = v) } }
+        Toggle("Считать коробки и мешки", "Если телефон греется или видео тормозит, выключите", o.countCargo) { v -> core.store.change { it.copy(countCargo = v) } }
         Label("Как смотрит камера")
         Choice(listOf("Под углом", "Строго вниз"), if (cam.overhead) 1 else 0) { i -> core.store.saveCamera(cam.copy(overhead = i == 1)) }
         Note(
@@ -230,7 +231,7 @@ private fun TrainingPanel(core: Core, onTrain: () -> Unit) = Panel("Автома
     var refresh by remember { mutableIntStateOf(0) }
     val count = remember(refresh, o.collect) { TrainingSet(framesDir(context)).photos().size }
 
-    Note("Коробки и мешки программа узнаёт только после обучения на ваших фото. До этого отмечайте груз кнопками.")
+    Note("Коробки и мешки приложение узнаёт само. Если ошибается на вашем грузе, снимите его здесь: по этим фото модель можно доучить.")
     Action("Обучить на моих коробках", Modifier.fillMaxWidth(), main = true, onClick = onTrain)
     Toggle("Собирать фото самому", "Сохраняет кадр, когда у двери есть движение. На кадрах могут быть люди", o.collect) { v -> core.store.change { it.copy(collect = v) } }
     Label("Фото для обучения: $count")
@@ -266,7 +267,7 @@ private fun TrainingPanel(core: Core, onTrain: () -> Unit) = Panel("Автома
             }.getOrElse { if (it is IllegalArgumentException) it.message.orEmpty() else "Не удалось загрузить модель" }
         }
     }
-    Label(if (o.modelName.isEmpty()) "Модель не загружена" else "Модель: ${o.modelName}")
+    Label(if (o.modelName.isEmpty()) (if (CargoModel.exists(context)) "Работает встроенная модель" else "Модель не загружена") else "Модель: ${o.modelName}")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (o.modelName.isNotEmpty()) Action("Отключить", Modifier.weight(1f)) { core.store.change { it.copy(modelName = "") } }
         Action("Загрузить модель", Modifier.weight(1f)) { pick.launch(arrayOf("*/*")) }

@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Только те настройки, от которых зависит подсчёт. */
-private fun Options.forEngine() = Options(countPeople = countPeople, sensitivity = sensitivity, collect = collect, modelName = modelName, clips = clips, webKey = "")
+private fun Options.forEngine() = Options(countPeople = countPeople, countCargo = countCargo, sensitivity = sensitivity, collect = collect, modelName = modelName, clips = clips, webKey = "")
 
 @Composable
 private fun App(core: Core, small: Boolean, smallWindow: (Boolean, Float) -> Unit) {

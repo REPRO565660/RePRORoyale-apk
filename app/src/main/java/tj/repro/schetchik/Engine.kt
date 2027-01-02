@@ -41,6 +41,8 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
     private val context = core.context
     private var people: ObjectDetector? = null
     private var cargo: ObjectDetector? = null
+    private var builtIn: CargoModel? = null
+    private var cargoScore = 0.5f
     private var motion: MotionDetector? = null
     private val collector = MotionDetector(W, H, 0.005f)
     private val trackers = Kind.entries.associateWith { Tracker() }
@@ -62,16 +64,19 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
                 people = detector(BaseOptions.builder().setModelAssetPath("efficientdet_lite0.tflite").build(), score, listOf("person"))
             }.onFailure { warning = "Не удалось запустить распознавание людей"; Log.e("Schetchik", "Модель людей", it) }
         }
+        cargoScore = 0.7f - 0.4f * options.sensitivity
         val file = modelFile(context)
         if (options.modelName.isNotEmpty() && file.exists()) runCatching {
             val data = FileInputStream(file).channel.use { it.map(FileChannel.MapMode.READ_ONLY, 0, it.size()) }
             cargo = detector(BaseOptions.builder().setModelAssetBuffer(data).build(), score, null)
         }.onFailure { warning = "Модель груза не подошла. Нужен TFLite с метаданными" }
+        else if (options.countCargo && CargoModel.exists(context)) runCatching { builtIn = CargoModel(context) }
+            .onFailure { warning = "Не удалось запустить распознавание коробок"; Log.e("Schetchik", "Модель груза", it) }
     }
 
     private fun close() {
-        people?.close(); cargo?.close()
-        people = null; cargo = null; motion = null
+        people?.close(); cargo?.close(); builtIn?.close()
+        people = null; cargo = null; builtIn = null; motion = null
     }
 
     private fun gray(frame: Bitmap): IntArray {
@@ -106,6 +111,7 @@ class Engine(private val core: Core, private val camera: LiveCamera, private val
         }
         people?.let { d -> ask(d) { Kind.PERSON } }
         cargo?.let { d -> ask(d, ::kindOfLabel) }
+        builtIn?.let { result += it.find(frame, cargoScore) }
         val pixels = if (motion != null || options.collect) gray(frame) else null
         motion?.process(pixels!!)?.forEach { result += Kind.PERSON to it }
         if (options.collect) {

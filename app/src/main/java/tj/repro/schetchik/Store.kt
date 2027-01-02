@@ -12,6 +12,7 @@ import java.security.SecureRandom
 data class Options(
     val theme: Int = 0, // 0 как в системе, 1 белая, 2 чёрная
     val countPeople: Boolean = true,
+    val countCargo: Boolean = true,
     val sensitivity: Float = 0.5f,
     val alarmExcess: Boolean = true,
     val alarmHours: Boolean = false,
@@ -92,6 +93,7 @@ class Store(context: Context) {
         return Options(
             theme = prefs.getInt("theme", d.theme),
             countPeople = prefs.getBoolean("people", d.countPeople),
+            countCargo = prefs.getBoolean("cargo", d.countCargo),
             sensitivity = prefs.getFloat("sensitivity", d.sensitivity),
             alarmExcess = prefs.getBoolean("alarmExcess", d.alarmExcess),
             alarmHours = prefs.getBoolean("alarmHours", d.alarmHours),
@@ -117,7 +119,7 @@ class Store(context: Context) {
         val o = edit(old)
         options = o
         val e = prefs.edit()
-            .putInt("theme", o.theme).putBoolean("people", o.countPeople)
+            .putInt("theme", o.theme).putBoolean("people", o.countPeople).putBoolean("cargo", o.countCargo)
             .putFloat("sensitivity", o.sensitivity)
             .putBoolean("alarmExcess", o.alarmExcess).putBoolean("alarmHours", o.alarmHours)
             .putBoolean("alarmCamera", o.alarmCamera).putInt("workFrom", o.workFrom).putInt("workTo", o.workTo)

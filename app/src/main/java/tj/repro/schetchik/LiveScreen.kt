@@ -102,7 +102,7 @@ fun LiveScreen(core: Core, camera: LiveCamera?, engine: Engine?, onTexture: (Tex
             Label(title, 18, color, bold = true)
             if (camera.message.isNotEmpty()) Label(camera.message)
             engine?.warning?.takeIf { it.isNotEmpty() }?.let { Label(it, color = p.red) }
-            Label("Вижу людей: ${engine?.marks?.count { it.kind == Kind.PERSON } ?: 0}")
+            Label(Kind.entries.joinToString(", ", "Вижу: ") { k -> "${k.many.lowercase()} ${engine?.marks?.count { it.kind == k } ?: 0}" })
             Note("Размер ${camera.size.ifEmpty { "неизвестен" }}, кадров в секунду: ${engine?.fps ?: 0}, обрывов: ${camera.drops}")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (camera.link == Link.LOST) Action("Подключить", Modifier.weight(1f), onClick = camera::retryNow)

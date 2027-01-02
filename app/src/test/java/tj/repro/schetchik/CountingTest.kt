@@ -82,6 +82,14 @@ class CountingTest {
         assertEquals(listOf(Triple("Рис", 3, 0)), XlsxReader.invoices(listOf(listOf("Рис", "3"))))
     }
 
+    @Test fun cargoAnswerBecomesBoxes() {
+        val boxes = arrayOf(floatArrayOf(0.5f, 0.5f, 0.2f, 0.2f), floatArrayOf(0.51f, 0.5f, 0.2f, 0.2f), floatArrayOf(0.2f, 0.2f, 0.1f, 0.1f), floatArrayOf(0.8f, 0.8f, 0.1f, 0.1f))
+        val logits = arrayOf(floatArrayOf(-5f, 3f, -4f), floatArrayOf(-5f, 2f, -4f), floatArrayOf(-5f, -3f, 1.5f), floatArrayOf(9f, -6f, -6f))
+        val r = cargoBoxes(boxes, logits, listOf("-", "box", "sack"), 0.5f)
+        assertEquals(listOf(Kind.BOX, Kind.SACK), r.map { it.first })
+        assertEquals(0.4f, r[0].second.left, 0.001f)
+    }
+
     @Test fun labelsAndHours() {
         assertEquals(Kind.BOX, kindOfLabel("Cardboard box"))
         assertEquals(Kind.SACK, kindOfLabel("мешок"))
