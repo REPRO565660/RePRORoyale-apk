@@ -93,22 +93,31 @@ object Archives {
         return JSONObject().put("entries", out).put("encrypted", enc).put("kind", k)
     }
 
-    fun extract(path: String, dst: String, pwd: String?, only: Set<String>?, progress: Progress, cancelled: () -> Boolean): Int {
+    fun extract(path: String, dst: String, pwd: String?, only: Set<String>?, progress: Progress, cancelled: () -> Boolean, replace: Boolean = false): Int {
         val f = File(path)
         val dest = File(dst).apply { mkdirs() }
         val k = kind(f)
         val want = { n: String -> only == null || only.any { n == it || n.startsWith(it.trimEnd('/') + "/") } }
         val stop = { if (cancelled()) throw InterruptedException("cancelled") }
         var n = 0
+        // Файлы, которые уже лежат в папке, не трогаем: новый получит номер. Повтор внутри одного архива заменяет сам себя.
+        val made = HashMap<String, File>()
+        fun put(name: String, time: Long, body: (java.io.OutputStream) -> Unit) {
+            val t = safe(dest, name)
+            t.parentFile?.mkdirs()
+            made[t.path] = Fs.write(made[t.path] ?: t, time, replace = replace || t.path in made, body = body)
+            n++
+        }
         when (k) {
             "zip" -> zip(f, pwd).use { z ->
                 val l = z.fileHeaders.filter { want(it.fileName) }
                 l.forEachIndexed { i, h ->
                     stop()
-                    safe(dest, h.fileName)
                     progress(i * 100 / l.size, h.fileName)
-                    z.extractFile(h, dest.absolutePath)
-                    if (!h.isDirectory) n++
+                    // Ссылки пропускаем: они могут указывать за пределы папки.
+                    val link = h.externalFileAttributes?.let { it.size == 4 && (it[3].toInt() and 0xF0) == 0xA0 } == true
+                    if (h.isDirectory) safe(dest, h.fileName).mkdirs()
+                    else if (!link) put(h.fileName, h.lastModifiedTimeEpoch) { o -> z.getInputStream(h).use { Fs.copyStream(it, o, cancelled = cancelled) } }
                 }
             }
             "7z" -> try {
@@ -120,13 +129,8 @@ object Archives {
                         stop()
                         val name = e.name ?: inner(f)
                         if (want(name)) {
-                            val t = safe(dest, name)
-                            if (e.isDirectory) t.mkdirs() else {
-                                t.parentFile?.mkdirs()
-                                t.outputStream().use { o -> while (true) { stop(); val r = z.read(b); if (r < 0) break; o.write(b, 0, r) } }
-                                if (e.hasLastModifiedDate) t.setLastModified(e.lastModifiedDate.time)
-                                n++
-                            }
+                            if (e.isDirectory) safe(dest, name).mkdirs()
+                            else put(name, if (e.hasLastModifiedDate) e.lastModifiedDate.time else 0) { o -> while (true) { stop(); val r = z.read(b); if (r < 0) break; o.write(b, 0, r) } }
                         }
                         progress(++i * 100 / total, name)
                     }
@@ -136,19 +140,18 @@ object Archives {
                 if (!pwd.isNullOrEmpty()) throw IllegalStateException("password", e)
                 throw e
             }
-            "rar" -> n = Rar.extract(f, dest, pwd, want, progress, stop)
+            "rar" -> n = Rar.extract(f, dest, pwd, want, progress, replace, stop)
             "tar", "tgz", "tbz", "txz" -> tar(f, k).use { t ->
                 generateSequence { t.nextEntry }.forEach { e ->
                     stop()
                     // Ссылки пропускаем: они могут указывать за пределы папки.
                     if (want(e.name) && !e.isSymbolicLink && !e.isLink) {
-                        val x = safe(dest, e.name)
-                        if (e.isDirectory) x.mkdirs() else { x.parentFile?.mkdirs(); x.outputStream().use { Fs.copyStream(t, it, cancelled = cancelled) }; n++ }
+                        if (e.isDirectory) safe(dest, e.name).mkdirs() else put(e.name, e.modTime.time) { Fs.copyStream(t, it, cancelled = cancelled) }
                         progress(-1, e.name)
                     }
                 }
             }
-            else -> { unpack(f.inputStream().buffered(65536), k).use { i -> Fs.uniqueTarget(dest, inner(f)).outputStream().use { Fs.copyStream(i, it, cancelled = cancelled) } }; n = 1 }
+            else -> { unpack(f.inputStream().buffered(65536), k).use { i -> put(inner(f), 0) { Fs.copyStream(i, it, cancelled = cancelled) } } }
         }
         progress(100, "")
         return n
@@ -158,6 +161,7 @@ object Archives {
         val src = paths.map(::File)
         val base = src.first().parentFile!!
         val out = File(target)
+        check(!out.exists()) { "exists" } // иначе ошибка или отмена стёрла бы чужой архив
         out.parentFile?.mkdirs()
         // Сам архив внутрь себя не кладём.
         val all = src.flatMap { it.walkTopDown().toList() }.filter { it.absolutePath != out.absolutePath }.map { it to it.absolutePath.removePrefix(base.absolutePath).trimStart('/') }

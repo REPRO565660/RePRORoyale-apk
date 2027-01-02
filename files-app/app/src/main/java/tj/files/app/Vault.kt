@@ -37,8 +37,37 @@ class Vault(private val c: Context) {
         return Base64.encodeToString(b, 2)
     }
 
-    fun setPin(pin: String) = prefs.edit().putString("pin", hash(pin)).apply()
-    fun check(pin: String) = hasPin && prefs.getString("pin", "") == hash(pin)
+    /** Сейф отперт. Проверяется здесь, а не только в интерфейсе. */
+    @Volatile var open = false
+    private fun need() = check(open) { "vaultLocked" }
+
+    fun setPin(pin: String) {
+        check(open || !hasPin) { "vaultLocked" }
+        check(Regex("\\d{4}").matches(pin)) { "vaultPin" }
+        prefs.edit().putString("pin", hash(pin)).remove("fails").remove("last").commit()
+        open = true
+    }
+
+    /** Сколько секунд ждать после ошибок: пятая подряд — 30 с, дальше каждый раз вдвое дольше, но не больше часа. */
+    fun wait(now: Long = System.currentTimeMillis()): Int {
+        val n = prefs.getInt("fails", 0)
+        if (n < 5) return 0
+        val all = (30L shl (n - 5).coerceAtMost(7)).coerceAtMost(3600) * 1000
+        // Если часы перевели назад, ждём весь срок заново.
+        val gone = (now - prefs.getLong("last", 0)).let { if (it < 0) { prefs.edit().putLong("last", now).commit(); 0 } else it }
+        return ((all - gone + 999) / 1000).toInt().coerceAtLeast(0)
+    }
+
+    @Synchronized fun check(pin: String, now: Long = System.currentTimeMillis()): Boolean {
+        wait(now).let { check(it == 0) { "pinWait:$it" } }
+        if (!hasPin) return false
+        // Попытку записываем до проверки: закрыть программу, чтобы сбросить счёт, не получится.
+        prefs.edit().putInt("fails", prefs.getInt("fails", 0) + 1).putLong("last", now).commit()
+        if (prefs.getString("pin", "") != hash(pin)) return false
+        prefs.edit().remove("fails").remove("last").commit()
+        open = true
+        return true
+    }
 
     private val key: SecretKey by lazy {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -60,11 +89,13 @@ class Vault(private val c: Context) {
         }
     }
 
-    @Synchronized fun list(): JSONArray = if (meta.exists()) JSONArray(meta.readText()) else JSONArray()
+    fun items(): JSONArray { need(); return list() }
+
+    @Synchronized private fun list(): JSONArray = if (meta.exists()) JSONArray(meta.readText()) else JSONArray()
 
     private fun save(a: JSONArray) {
         val tmp = File(dir, "index.tmp")
-        tmp.writeText(a.toString())
+        java.io.FileOutputStream(tmp).use { it.write(a.toString().toByteArray()); it.fd.sync() }
         check(tmp.renameTo(meta)) { "Не удалось сохранить список сейфа" }
     }
 
@@ -74,15 +105,22 @@ class Vault(private val c: Context) {
         var n = 0
         for ((i, f) in files.withIndex()) {
             if (cancelled()) break
-            val id = System.nanoTime().toString(36)
+            val id = System.nanoTime().toString(36) + rnd.nextInt(1296).toString(36)
+            val size = f.length()
+            val bin = File(dir, "$id.bin")
             val iv = ByteArray(16).also { rnd.nextBytes(it) }
-            File(dir, "$id.bin").outputStream().use { o ->
-                o.write(iv)
-                val cipher = Cipher.getInstance("AES/CTR/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(iv)) }
-                CipherOutputStream(o, cipher).use { co -> f.inputStream().use { Fs.copyStream(it, co) } }
-            }
+            try {
+                java.io.FileOutputStream(bin).use { o ->
+                    o.write(iv)
+                    val cipher = Cipher.getInstance("AES/CTR/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(iv)) }
+                    val keep = object : java.io.FilterOutputStream(o) { override fun write(b: ByteArray, off: Int, len: Int) = o.write(b, off, len); override fun close() = flush() }
+                    CipherOutputStream(keep, cipher).use { co -> f.inputStream().use { Fs.copyStream(it, co, cancelled = cancelled) } }
+                    o.fd.sync()
+                }
+                check(bin.length() == size + 16 && f.length() == size) { "Файл изменился во время копирования" }
+            } catch (e: Throwable) { bin.delete(); throw e }
             // Оригинал удаляем только после записи шифрованной копии и списка.
-            index.put(JSONObject().put("id", id).put("n", f.name).put("from", f.absolutePath).put("s", f.length()).put("m", System.currentTimeMillis()))
+            index.put(JSONObject().put("id", id).put("n", f.name).put("from", f.absolutePath).put("s", size).put("m", System.currentTimeMillis()))
             save(index)
             if (f.delete()) Labels.removed(f)
             n++
@@ -98,13 +136,14 @@ class Vault(private val c: Context) {
             val iv = ByteArray(16)
             DataInputStream(i).readFully(iv)
             val cipher = Cipher.getInstance("AES/CTR/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, IvParameterSpec(iv)) }
-            CipherInputStream(i, cipher).use { ci -> target.outputStream().use { Fs.copyStream(ci, it) } }
+            CipherInputStream(i, cipher).use { ci -> java.io.FileOutputStream(target).use { Fs.copyStream(ci, it); it.fd.sync() } }
         }
     }
 
     private fun entry(id: String): JSONObject = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.firstOrNull { it.getString("id") == id } ?: error("Нет файла")
 
     fun openTemp(id: String): File {
+        need()
         val d = File(c.cacheDir, "vault_view").apply { mkdirs() }
         return File(d, entry(id).getString("n")).also { decrypt(id, it) }
     }
@@ -112,17 +151,22 @@ class Vault(private val c: Context) {
     fun clearTemp() { Fs.deleteRec(File(c.cacheDir, "vault_view")) }
 
     fun export(id: String, dst: String?): String {
+        need()
         val e = entry(id)
         val d = dst?.let(::File) ?: File(e.getString("from")).parentFile ?: File(Fs.ROOT, "Download")
         d.mkdirs()
         val t = Fs.uniqueTarget(d, e.getString("n"))
-        decrypt(id, t)
-        check(t.length() == e.getLong("s")) { "Файл расшифрован не полностью" }
-        remove(id)
+        try {
+            decrypt(id, t)
+            check(t.length() == e.getLong("s")) { "Файл расшифрован не полностью" }
+        } catch (x: Throwable) { t.delete(); throw x }
+        drop(id)
         return t.absolutePath
     }
 
-    @Synchronized fun remove(id: String) {
+    fun remove(id: String) { need(); drop(id) }
+
+    @Synchronized private fun drop(id: String) {
         val out = JSONArray()
         list().let { l -> for (i in 0 until l.length()) if (l.getJSONObject(i).getString("id") != id) out.put(l.get(i)) }
         save(out)

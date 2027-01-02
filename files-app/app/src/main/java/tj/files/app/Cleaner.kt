@@ -11,6 +11,8 @@ import java.security.MessageDigest
 /** Анализ памяти: временные файлы, пустые папки, старые APK, большие файлы и дубликаты. */
 object Cleaner {
     private val JUNK = setOf("tmp", "temp", "log", "bak", "dmp", "thumbdata")
+    /** Копии, журналы и пустые файлы могут быть нужны: показываем, но заранее не отмечаем. */
+    private val ASK = setOf("bak", "log")
 
     private fun j(f: File, x: String? = null): JSONObject = JSONObject().put("n", f.name).put("p", f.absolutePath)
         .put("s", if (f.isDirectory) Fs.totalSize(f) else f.length()).put("m", f.lastModified()).put("d", f.isDirectory).apply { if (x != null) put("x", x) }
@@ -39,7 +41,7 @@ object Cleaner {
             for (f in l) {
                 if (f.isDirectory) {
                     if (f.name.lowercase() == ".thumbnails" || f.name == "LOST.DIR") { if (Fs.totalSize(f) > 0) junk.put(j(f, "thumbs")) } else walk(f, depth + 1)
-                } else if (Fs.ext(f.name) in JUNK || (f.length() == 0L && f.name != ".nomedia")) junk.put(j(f, "tmp"))
+                } else if (Fs.ext(f.name) in JUNK || (f.length() == 0L && f.name != ".nomedia")) junk.put(j(f, if (f.length() == 0L || Fs.ext(f.name) in ASK) "ask" else "tmp"))
             }
         }
         // Уровень 0 — корень памяти: пустые папки верхнего уровня (Music, Movies…) не трогаем.

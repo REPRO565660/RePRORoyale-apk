@@ -26,6 +26,19 @@ import kotlin.concurrent.thread
 class WifiService : Service() {
     companion object {
         const val PORT = 8080
+        private const val SAFE = "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\n"
+        private const val PAGE = "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n"
+        /** Такие файлы браузер исполняет как страницу, поэтому только скачивание. */
+        private val ACTIVE = setOf("html", "htm", "xhtml", "xht", "shtml", "svg", "svgz", "xml", "xsl", "xslt", "mht", "mhtml", "swf", "js", "mjs")
+
+        /** Заголовки для файла с телефона: чужая страница не должна получить доступ к остальным файлам. */
+        fun head(name: String, size: Long, dl: Boolean): String {
+            val m = Fs.mime(name)
+            val down = dl || Fs.ext(name) in ACTIVE || "html" in m || "xml" in m && "officedocument" !in m || "script" in m
+            return "HTTP/1.1 200 OK\r\nContent-Type: ${if (down && !dl) "application/octet-stream" else m}\r\nContent-Length: $size\r\nConnection: close\r\n$SAFE" +
+                "Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'\r\n" +
+                (if (down) "Content-Disposition: attachment; filename*=UTF-8''${URLEncoder.encode(name, "UTF-8").replace("+", "%20")}\r\n" else "") + "\r\n"
+        }
         @Volatile var url: String? = null
         fun ip(c: Context): String? {
             val cm = c.getSystemService(ConnectivityManager::class.java)
@@ -36,6 +49,7 @@ class WifiService : Service() {
     private var server: ServerSocket? = null
     private val pool = Executors.newCachedThreadPool()
     private var key = ""
+    private val socks = java.util.concurrent.ConcurrentHashMap.newKeySet<Socket>()
 
     override fun onBind(i: Intent?) = null
 
@@ -54,7 +68,7 @@ class WifiService : Service() {
         url = u
         thread {
             runCatching {
-                while (!s.isClosed) { val k = s.accept(); pool.execute { runCatching { k.use { handle(it) } } } }
+                while (!s.isClosed) { val k = s.accept(); socks.add(k); pool.execute { try { k.use { handle(it) } } catch (e: Throwable) { } finally { socks.remove(k) } } }
             }
         }
         return START_NOT_STICKY
@@ -67,6 +81,7 @@ class WifiService : Service() {
         runCatching { server?.close() }
         server = null
         url = null
+        socks.forEach { runCatching { it.close() } } // «Стоп» обрывает и начатые передачи
         pool.shutdownNow()
         super.onDestroy()
     }
@@ -79,7 +94,7 @@ class WifiService : Service() {
 
     private fun send(o: OutputStream, code: String, type: String, body: String) {
         val b = body.toByteArray()
-        o.write("HTTP/1.1 $code\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray())
+        o.write("HTTP/1.1 $code\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${b.size}\r\nConnection: close\r\n$SAFE$PAGE\r\n".toByteArray())
         o.write(b)
         o.flush()
     }
@@ -119,8 +134,7 @@ class WifiService : Service() {
         }
         if (f.isDirectory) return send(o, "200 OK", "text/html", page(f, rel))
         if (!f.isFile) return send(o, "404 Not Found", "text/plain", "Not found")
-        val dl = if ("dl" in q) "Content-Disposition: attachment; filename*=UTF-8''${enc(f.name)}\r\n" else ""
-        o.write("HTTP/1.1 200 OK\r\nContent-Type: ${Fs.mime(f.name)}\r\nContent-Length: ${f.length()}\r\nConnection: close\r\n$dl\r\n".toByteArray())
+        o.write(head(f.name, f.length(), "dl" in q).toByteArray())
         f.inputStream().use { Fs.copyStream(it, o) }
         o.flush()
     }

@@ -101,7 +101,7 @@ internal object Rar {
     }
 
     /** dest == null — только проверить. Возвращает число файлов. */
-    fun extract(f: File, dest: File?, pwd: String?, want: (String) -> Boolean, progress: Progress, stop: () -> Unit): Int = open(f, pwd) { a ->
+    fun extract(f: File, dest: File?, pwd: String?, want: (String) -> Boolean, progress: Progress, replace: Boolean = false, stop: () -> Unit): Int = open(f, pwd) { a ->
         val parts = scan(a, true)
         val all = parts.map { it.h }
         val where = parts.associate { it.h to it.file }
@@ -128,16 +128,18 @@ internal object Rar {
             if (dest == null || targets.isEmpty()) a.extractFile(cur, Sink(null, bytes, stop))
             else {
                 val out = targets.map { Archives.safe(dest, it.path) to it.time }
-                val to = out.first().first
-                to.parentFile?.mkdirs()
+                val first = out.first().first
+                first.parentFile?.mkdirs()
                 // Сначала во временный файл: при ошибке прежний файл с этим именем останется целым.
-                val tmp = File.createTempFile(".fm_", ".part", to.parentFile)
+                val tmp = File.createTempFile(".fm_", ".part", first.parentFile)
                 try {
                     tmp.outputStream().buffered(131072).use { a.extractFile(cur, Sink(it, bytes, stop)) }
+                    // Файлы, которые уже лежат в папке, не трогаем: новый получит номер.
+                    val to = if (replace) first else Fs.uniqueTarget(first.parentFile!!, first.name)
+                    out.first().second.let { if (it > 0) tmp.setLastModified(it) }
                     check(tmp.renameTo(to)) { "Не удалось записать ${to.name}" }
+                    out.drop(1).forEach { (x, t) -> x.parentFile?.mkdirs(); Fs.write(x, t, replace = replace) { o -> to.inputStream().use { it.copyTo(o) } } }
                 } finally { tmp.delete() }
-                out.drop(1).forEach { (x, _) -> x.parentFile?.mkdirs(); to.copyTo(x, overwrite = true) }
-                out.forEach { (x, t) -> if (t > 0) x.setLastModified(t) }
             }
             n += targets.size
         }

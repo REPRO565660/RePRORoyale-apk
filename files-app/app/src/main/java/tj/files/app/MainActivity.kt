@@ -117,13 +117,29 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        main.removeCallbacks(lock)
+        if (viewing) { viewing = false; io.execute { vault.clearTemp() } } // вернулись из просмотра: расшифрованная копия больше не нужна
         watchers.forEach { it.startWatching() }
         js("window.onResumeApp&&onResumeApp()")
     }
 
     override fun onPause() { super.onPause(); watchers.forEach { it.stopWatching() } }
 
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) io.execute { File(cacheDir, "incoming").listFiles()?.filter { it.path != pending && it.path != PlayerService.state?.optString("p") && System.currentTimeMillis() - it.lastModified() > 86400000L }?.forEach { it.delete() } } }
+    // ---------- Замок сейфа ----------
+    /** Когда файл из сейфа открыли в другой программе, сейф запирается не сразу, а через 5 минут. */
+    private var viewing = false
+    private val lock = Runnable { lockVault() }
+    internal fun lockVault() { viewing = false; main.removeCallbacks(lock); if (vault.open) { vault.open = false; js("window.onVaultLock&&onVaultLock()") } }
+    private fun secure(on: Boolean) { val f = android.view.WindowManager.LayoutParams.FLAG_SECURE; if (on) window.addFlags(f) else window.clearFlags(f) }
+
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        if (viewing) main.postDelayed(lock, 300000) else lockVault()
+        old()
+    }
+
+    private fun old() { if (!isChangingConfigurations) io.execute { File(cacheDir, "incoming").listFiles()?.filter { it.path != pending && it.path != PlayerService.state?.optString("p") && System.currentTimeMillis() - it.lastModified() > 86400000L }?.forEach { it.delete() } } }
 
     override fun onDestroy() {
         contentResolver.unregisterContentObserver(media)
@@ -287,7 +303,7 @@ class MainActivity : Activity() {
         BiometricPrompt.Builder(this).setTitle(title)
             .setNegativeButton("PIN", mainExecutor) { _, _ -> cb(id, JSONObject().put("t", "err").put("err", "cancel")) }.build()
             .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { cb(id, JSONObject().put("t", "done").put("r", true)) }
+                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { vault.open = true; cb(id, JSONObject().put("t", "done").put("r", true)) }
                 override fun onAuthenticationError(c: Int, s: CharSequence) { cb(id, JSONObject().put("t", "err").put("err", s.toString())) }
             })
     }
@@ -342,8 +358,8 @@ class MainActivity : Activity() {
                 Fs.scan(this@MainActivity, l.map { it.first.path } + r.flatMap { Fs.tree(it) })
                 r.size
             }
-            "readText" -> File(o.getString("p")).let { check(it.length() <= 2000000) { "big" }; it.readText() }
-            "writeText" -> { File(o.getString("p")).writeText(o.getString("t")); true }
+            "readText" -> Texts.read(File(o.getString("p")))
+            "writeText" -> { Texts.write(File(o.getString("p")), o.getString("t"), o.getString("cs"), o.getBoolean("bom"), o.getBoolean("crlf")); true }
             "open" -> ui { Opener.open(this@MainActivity, o.getString("p"), o.optBoolean("chooser")) }
             "music" -> ui {
                 if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(0).getBoolean("asked", false)) {
@@ -394,11 +410,13 @@ class MainActivity : Activity() {
             "trashEmpty" -> { Trash.empty(); true }
             "vaultHasPin" -> vault.hasPin
             "vaultSetPin" -> { vault.setPin(o.getString("pin")); true }
+            "vaultWait" -> vault.wait()
+            "secure" -> ui { secure(o.getBoolean("on")) }
             "vaultCheck" -> vault.check(o.getString("pin"))
-            "vaultList" -> vault.list()
+            "vaultList" -> vault.items()
             "vaultRemove" -> { vault.remove(o.getString("id")); true }
-            "vaultLock" -> { vault.clearTemp(); true }
-            "vaultOpen" -> { io.execute { try { val f = vault.openTemp(o.getString("id")); ui { Opener.open(this@MainActivity, f.path, false) } } catch (e: Exception) { js("toast(${JSONObject.quote(e.message ?: "")})") } }; true }
+            "vaultLock" -> { ui { lockVault() }; vault.open = false; io.execute { vault.clearTemp() }; true }
+            "vaultOpen" -> { io.execute { try { val f = vault.openTemp(o.getString("id")); ui { viewing = true; try { Opener.open(this@MainActivity, f.path, false, edit = false) } catch (e: Exception) { viewing = false; throw e } } } catch (e: Exception) { js("toast(errMsg({message:${JSONObject.quote(e.message ?: "")}}))") } }; true }
             "bio" -> ui { bio(o.getString("id"), o.optString("title", "Сейф")) }
             "wifiStart" -> ui {
                 if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -503,7 +521,7 @@ class MainActivity : Activity() {
                 "archList" -> Archives.list(o.getString("p"), o.pwd())
                 "extract" -> {
                     val dst = o.getString("dst")
-                    val n = Archives.extract(o.getString("p"), dst, o.pwd(), o.optJSONArray("only")?.let { arr(it).toSet() }, progress, stop)
+                    val n = Archives.extract(o.getString("p"), dst, o.pwd(), o.optJSONArray("only")?.let { arr(it).toSet() }, progress, stop, replace = dst.startsWith(cacheDir.path))
                     if (!dst.startsWith(cacheDir.path)) Fs.scan(c, Fs.tree(File(dst)))
                     JSONObject().put("n", n).put("dst", dst)
                 }

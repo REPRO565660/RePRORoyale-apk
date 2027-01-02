@@ -27,22 +27,22 @@ object Opener {
     private fun comp(c: Context, k: Kind) = ComponentName(c.packageName, "tj.files.app." + k.alias)
     private fun kind(id: String) = KINDS.first { it.id == id }
 
-    private fun view(f: File, mime: String) = Intent(Intent.ACTION_VIEW).setDataAndType(FilesProvider.uri(f), mime)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    private fun view(f: File, mime: String, edit: Boolean = true) = Intent(Intent.ACTION_VIEW).setDataAndType(FilesProvider.uri(f), mime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or if (edit) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
 
     private fun chooser(a: Activity, i: Intent, title: String): Intent =
         Intent.createChooser(i, title).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, KINDS.map { comp(a, it) }.toTypedArray())
 
-    fun open(a: Activity, p: String, choose: Boolean) {
+    fun open(a: Activity, p: String, choose: Boolean, edit: Boolean = true) {
         val f = File(p)
         if (f.name.endsWith(".apk", true) && !a.packageManager.canRequestPackageInstalls()) {
             a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName)))
             return
         }
-        val i = view(f, Fs.mime(f.name))
+        val i = view(f, Fs.mime(f.name), edit)
         val cur = a.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
         when {
-            cur == null -> a.startActivity(chooser(a, view(f, "*/*"), f.name))
+            cur == null -> a.startActivity(chooser(a, view(f, "*/*", edit), f.name))
             // Если по умолчанию стоим мы сами, открыли бы файл по кругу, поэтому показываем выбор.
             choose || cur == a.packageName -> a.startActivity(chooser(a, i, f.name))
             else -> a.startActivity(i)

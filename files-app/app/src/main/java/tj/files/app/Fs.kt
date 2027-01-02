@@ -155,7 +155,7 @@ object Fs {
         }
     }
 
-    fun copy(src: File, dstDir: File, move: Boolean, onBytes: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }): File {
+    fun copy(src: File, dstDir: File, move: Boolean, onBytes: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }, sync: Boolean = move): File {
         val s = src.canonicalPath
         val d = dstDir.canonicalPath
         check(d != s && !d.startsWith("$s/")) { "Нельзя скопировать папку в саму себя" }
@@ -163,21 +163,43 @@ object Fs {
         val target = uniqueTarget(dstDir, src.name)
         if (move && src.renameTo(target)) { Labels.moved(src, target); onBytes(totalSize(target)); return target }
         if (src.isDirectory) {
+            val inside = checkNotNull(src.listFiles()) { "Не удалось прочитать папку ${src.name}" }
             check(target.mkdirs()) { "Не удалось создать папку ${target.name}" }
-            src.listFiles()?.forEach { copy(it, target, move, onBytes, cancelled) }
+            inside.forEach { copy(it, target, move, onBytes, cancelled, sync) }
             if (move) src.delete()
-        } else {
-            try {
-                src.inputStream().use { i -> target.outputStream().use { o -> copyStream(i, o, onBytes, cancelled) } }
-            } catch (e: Throwable) {
-                target.delete() // не оставляем недописанный файл
-                throw e
-            }
-            target.setLastModified(src.lastModified())
-            if (move) src.delete()
+            if (move) Labels.moved(src, target)
+            return target
         }
-        if (move) Labels.moved(src, target)
-        return target
+        // Пишем во временный файл, сверяем размер и только потом даём имя и убираем оригинал.
+        val done = write(target, src.lastModified(), sync) { o ->
+            var n = 0L
+            src.inputStream().use { i -> copyStream(i, o, { n += it; onBytes(it) }, cancelled) }
+            check(!sync || n == src.length()) { "Файл изменился во время копирования" }
+        }
+        if (move) { src.delete(); Labels.moved(src, done) }
+        return done
+    }
+
+    /** Записать файл целиком или никак. replace — заменить прежний файл, иначе новый получит номер. */
+    fun write(to: File, time: Long = 0, sync: Boolean = false, replace: Boolean = false, body: (OutputStream) -> Unit): File {
+        val tmp = File.createTempFile(".fm_", ".part", to.parentFile)
+        try {
+            var n = 0L
+            java.io.FileOutputStream(tmp).use { f ->
+                val b = f.buffered(131072)
+                body(object : OutputStream() {
+                    override fun write(x: Int) { b.write(x); n++ }
+                    override fun write(x: ByteArray, off: Int, len: Int) { b.write(x, off, len); n += len }
+                })
+                b.flush()
+                if (sync) f.fd.sync()
+            }
+            check(tmp.length() == n) { "Файл записан не полностью" }
+            if (time > 0) tmp.setLastModified(time)
+            val t = if (replace) to else uniqueTarget(to.parentFile!!, to.name)
+            check(!t.isDirectory && tmp.renameTo(t)) { "Не удалось записать ${to.name}" }
+            return t
+        } finally { tmp.delete() }
     }
 
     private fun del(f: File): Boolean {

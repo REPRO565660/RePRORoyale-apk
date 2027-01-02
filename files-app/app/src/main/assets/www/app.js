@@ -34,7 +34,7 @@ function fmtDate(ms) {
   if (ms >= day - 864e5) return t('yesterday') + ' ' + hm;
   return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + hm;
 }
-function plural(n) { return n + ' ' + t('items'); }
+function plural(n) { const f = t('itemsN'), a = n % 10, b = n % 100; return n + ' ' + f[a === 1 && b !== 11 ? 0 : a > 1 && a < 5 && (b < 12 || b > 14) ? 1 : 2]; }
 
 /* ===================== Мост к Kotlin ===================== */
 function call(m, a) { const r = JSON.parse(FM.call(m, JSON.stringify(a || {}))); if (!r.ok) throw new Error(r.err); return r.r; }
@@ -144,7 +144,7 @@ function promptBox(title, value = '', { okText, selectStem, type = 'text', place
 function menu(items, title) {
   return new Promise(res => {
     const html = (title ? `<h3>${esc(title)}</h3>` : '') + '<div class="menu">' + items.map((x, i) => x === '-' ? '<div class="sep"></div>' :
-      `<button data-i="${i}" class="${x.red ? 'red' : ''}">${x.icon ? ic(x.icon) : ''}<span style="flex:1">${esc(x.t)}</span>${x.v ? `<span style="color:var(--acc);font-size:13px">${esc(x.v)}</span>` : ''}</button>`).join('') + '</div>';
+      `<button data-i="${i}" class="${x.red ? 'red' : ''}">${x.icon ? ic(x.icon) : ''}<span style="flex:1">${esc(x.t)}</span>${x.v ? `<span style="color:var(--acct);font-size:13px">${esc(x.v)}</span>` : ''}</button>`).join('') + '</div>';
     const s = sheet(html, { onClose: () => res(null) });
     s.el.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; s.opts.onClose = null; s.close(); const it = items[+b.dataset.i]; res(it); it.fn && it.fn(); };
   });
@@ -166,10 +166,13 @@ function runTask(title, m, a) {
   const end = () => { clearTimeout(timer); s && s.close(); };
   return p.then(r => { end(); return r; }, e => { end(); throw e; });
 }
+const waitText = s => s < 60 ? t('secs', { n: s }) : t('mins', { n: Math.ceil(s / 60) });
+/** Сообщения из Kotlin по-русски; для таджикского подставляем перевод. */
+const trKt = m => { if (S.lang === 'tg') for (const [r, s] of KT_TG) { const x = r.exec(m); if (x) return s.replace('$1', x[1] || '').replace('$2', x[2] || ''); } return m; };
 function errMsg(e) {
   const m = e && e.message || String(e);
   if (/^(net[A-Z]|noIcons|notImage|noShortcut|noSpace)/.test(m)) return t('e_' + m.split(':')[0]);
-  return m === 'cancelled' ? t('cancelled') : m === 'password' ? t('wrongPass') : ['volume', 'memory', 'broken'].includes(m) ? t('arc_' + m) : m === 'exists' ? t('exists') : t('error') + ': ' + m;
+  return m === 'binary' || m === 'big' ? t('unsupportedEdit') : m === 'vaultLocked' ? t('vaultLocked') : m.startsWith('pinWait:') ? t('pinWait', { n: waitText(+m.slice(8)) }) : m === 'cancelled' ? t('cancelled') : m === 'password' ? t('wrongPass') : ['volume', 'memory', 'broken'].includes(m) ? t('arc_' + m) : m === 'exists' ? t('exists') : t('error') + ': ' + trKt(m);
 }
 
 /* ===================== Тема и язык ===================== */
@@ -638,9 +641,10 @@ async function selAction(a) {
 async function deleteItems(ps, forever) {
   const perm = forever || !S.useTrash;
   const ok = await confirmBox(t('delTitle', { n: ps.length === 1 ? '«' + base(ps[0]) + '»' : plural(ps.length) }), perm ? t('delForever') : t('delTrash'), t('del'), true);
-  if (!ok) return;
-  try { await runTask(t('deleting'), perm ? 'delete' : 'trash', { ps }); toast(perm ? t('deletedForever') : t('deleted')); } catch (e) { toast(errMsg(e)); }
-  afterChange();
+  if (!ok) return false;
+  let done = false;
+  try { await runTask(t('deleting'), perm ? 'delete' : 'trash', { ps }); toast(perm ? t('deletedForever') : t('deleted')); done = true; } catch (e) { toast(errMsg(e)); }
+  afterChange(); return done;
 }
 async function renameItem(it) {
   const n = await promptBox(t('rename'), it.n, { selectStem: !it.d }); if (!n || n === it.n) return;
@@ -754,22 +758,31 @@ function openViewer(list, cur) {
     if (a === 'share') call('share', { ps: [it.p] });
     if (a === 'info') props(it);
     if (a === 'openw') call('open', { p: it.p, chooser: true });
-    if (a === 'del') { await deleteItems([it.p]); list.splice(i, 1); if (!list.length) popPage(); else { i = i % list.length; show(); } }
+    if (a === 'del') { if (!await deleteItems([it.p])) return; list.splice(i, 1); if (!list.length) popPage(); else { i = i % list.length; show(); } }
   };
 }
 
 /* ---------- Текстовый редактор ---------- */
 function openEditor(p) {
-  let txt;
-  try { txt = call('readText', { p }); } catch (e) { toast(t('unsupportedEdit')); return; }
+  let f;
+  try { f = call('readText', { p }); } catch (e) { toast(errMsg(e)); return; }
   const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2 style="font-size:17px">${esc(base(p))}</h2><button class="ib" data-a="save">${ic('check')}</button></div><textarea class="editor" spellcheck="false"></textarea>`);
-  const ta = pg.el.querySelector('textarea'); ta.value = txt;
+  const ta = pg.el.querySelector('textarea'); ta.value = f.t;
+  // Поле ввода само меняет концы строк, поэтому сравниваем с тем, что в нём оказалось.
+  let txt = ta.value;
+  const save = () => { try { call('writeText', { p, t: ta.value, cs: f.cs, bom: f.bom, crlf: f.crlf }); txt = ta.value; toast(t('savedOk')); return true; } catch (e) { toast(errMsg(e)); return false; } };
+  pg.onBack = () => {
+    if (ta.value === txt) return false;
+    menu([{ t: t('save'), icon: 'check', k: 'save' }, { t: t('dontSave'), icon: 'trash', red: true, k: 'drop' }, { t: t('keepEdit'), icon: 'edit', k: 'stay' }], t('unsaved')).then(x => {
+      if (pages.includes(pg) && x && (x.k === 'drop' || x.k === 'save' && save())) popPage();
+    });
+    return true;
+  };
   pg.el.querySelector('.hdr').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'back') popPage();
-    if (a === 'save') { try { call('writeText', { p, t: ta.value }); txt = ta.value; toast(t('savedOk')); } catch (er) { toast(errMsg(er)); } }
+    if (a === 'back') pg.onBack() || popPage();
+    if (a === 'save') save();
   };
-  pg.onBack = () => { if (ta.value !== txt) { confirmBox(t('save') + '?', base(p), t('save')).then(ok => { if (ok) { try { call('writeText', { p, t: ta.value }); } catch (e) { } } popPage(); }); return true; } return false; };
 }
 
 /* ===================== Поиск ===================== */
@@ -929,7 +942,7 @@ function openTrash() {
     { t: t('restore'), icon: 'restore', fn: () => { try { call('trashRestore', { ids: [it.id] }); toast(t('restored')); load(); } catch (e) { toast(errMsg(e)); } } },
     { t: t('del'), icon: 'trash', red: true, fn: async () => { if (await confirmBox(t('delTitle', { n: '«' + it.n + '»' }), t('delForever'), t('del'), true)) { call('trashRemove', { ids: [it.id] }); load(); } } },
   ], it.n);
-  const load = () => { let r = []; try { r = call('trashList').map(x => ({ ...x, n: x.name })); } catch (e) { } fl.set(r); };
+  const load = () => { let r = []; try { r = call('trashList').map(x => ({ ...x, n: x.name || t('noName') })); } catch (e) { } fl.set(r); };
   pg.reload = load; load();
   pg.el.querySelector('.hdr').onclick = async e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -940,12 +953,22 @@ function openTrash() {
 
 /* ===================== Сейф ===================== */
 let vaultOpen = false;
+// Пока на экране PIN или сейф, снимки экрана и картинка в списке программ закрыты.
+const secure = on => { try { call('secure', { on }); } catch (e) { } }, secureCheck = () => { if (!pages.some(p => p.secure)) secure(false); };
+window.onVaultLock = () => {
+  vaultOpen = false;
+  const i = pages.findIndex(p => p.vault); if (i < 0) return;
+  [...sheets].forEach(s => { if (!s.opts.modal) s.close(); });
+  while (pages.length > i) popPage();
+};
 function pinPad(title, onDone, { bio, sub } = {}) {
   let pin = '';
+  secure(true);
   const pg = pushPage(`<div class="hdr"><button class="ib" data-a="back">${ic('back')}</button><h2></h2></div>
     <div class="pin"><div class="ico" style="width:72px;height:72px;border-radius:24px;background:#5B6CFF;color:#fff;display:flex;align-items:center;justify-content:center">${ic('lock')}</div>
     <h3>${esc(title)}</h3><div class="msg">${esc(sub || '')}</div><div class="dots">${'<i></i>'.repeat(4)}</div>
     <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button class="nb" data-k="bio">${bio ? ic('finger') : ''}</button><button data-k="0">0</button><button class="nb" data-k="del">${ic('bksp')}</button></div></div>`);
+  pg.secure = true; pg.onClose = secureCheck;
   const dots = pg.el.querySelector('.dots'), msg = pg.el.querySelector('.msg');
   const draw = () => $$('i', dots).forEach((d, i) => d.classList.toggle('on', i < pin.length));
   pg.err = m => { msg.textContent = m; dots.classList.add('err'); vibrate(); setTimeout(() => { dots.classList.remove('err'); pin = ''; draw(); }, 400); };
@@ -967,13 +990,16 @@ function openVault() {
     pinPad(t('vaultSetup'), (p1, pg1) => {
       pinPad(t('vaultRepeat'), (p2, pg2) => {
         if (p1 !== p2) { pg2.err(t('pinMismatch')); return; }
-        call('vaultSetPin', { pin: p1 }); popPage(); popPage(); vaultOpen = true; showVault();
+        try { call('vaultSetPin', { pin: p1 }); } catch (e) { toast(errMsg(e)); return; } popPage(); popPage(); vaultOpen = true; showVault();
       });
     }, { sub: t('vaultInfo') });
     return;
   }
-  const unlock = () => { popPage(); vaultOpen = true; showVault(); };
-  pinPad(t('vaultEnter'), (pin, pg) => { if (call('vaultCheck', { pin })) unlock(); else pg.err(t('pinWrong')); }, { bio: () => bioAuth(unlock) });
+  // Отпечаток может ответить, когда окно PIN уже закрыто: тогда сейф не открываем и запираем снова.
+  const unlock = () => { if (pages[pages.length - 1] !== pad) { if (!vaultOpen) call('vaultLock'); return; } popPage(); vaultOpen = true; showVault(); };
+  const pad = pinPad(t('vaultEnter'), (pin, pg) => {
+    try { if (call('vaultCheck', { pin })) return unlock(); const s = call('vaultWait'); pg.err(t('pinWrong') + (s ? '. ' + t('pinWait', { n: waitText(s) }) : '')); } catch (e) { pg.err(errMsg(e)); }
+  }, { bio: () => bioAuth(unlock), sub: t('pinForgot') });
   setTimeout(() => bioAuth(unlock), 350);
 }
 function bioAuth(ok) {
@@ -990,25 +1016,26 @@ function showVault() {
     onOpen: it => itemMenu(it), onLong: it => itemMenu(it),
   });
   const itemMenu = it => menu([
-    { t: t('open'), icon: 'openw', fn: () => call('vaultOpen', { id: it.id }) },
+    { t: t('open'), icon: 'openw', fn: () => { try { call('vaultOpen', { id: it.id }); } catch (e) { toast(errMsg(e)); } } },
     { t: t('export'), icon: 'restore', fn: async () => { try { await runTask(t('working'), 'vaultExport', { ids: [it.id] }); toast(t('exported')); load(); } catch (e) { toast(errMsg(e)); } } },
-    { t: t('del'), icon: 'trash', red: true, fn: async () => { if (await confirmBox(t('delTitle', { n: '«' + it.n + '»' }), t('delForever'), t('del'), true)) { call('vaultRemove', { id: it.id }); load(); } } },
+    { t: t('del'), icon: 'trash', red: true, fn: async () => { if (await confirmBox(t('delTitle', { n: '«' + it.n + '»' }), t('delForever'), t('del'), true)) { try { call('vaultRemove', { id: it.id }); } catch (e) { toast(errMsg(e)); } load(); } } },
   ], it.n);
   const load = () => { let r = []; try { r = call('vaultList').map(x => ({ ...x, p: 'vault:' + x.id })); } catch (e) { } r.sort((a, b) => b.m - a.m); fl.set(r); };
   pg.reload = load; load();
-  pg.onClose = () => { };
+  pg.secure = pg.vault = true; pg.onClose = secureCheck; secure(true);
   pg.el.querySelector('.hdr').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'back') popPage();
     if (a === 'more') menu([
-      { t: t('lock'), icon: 'lock', fn: () => { vaultOpen = false; call('vaultLock'); popPage(); } },
-      { t: t('changePin'), icon: 'key', fn: () => pinPad(t('vaultSetup'), (p1) => pinPad(t('vaultRepeat'), (p2, pg2) => { if (p1 !== p2) { pg2.err(t('pinMismatch')); return; } call('vaultSetPin', { pin: p1 }); popPage(); popPage(); toast(t('savedOk')); })) },
+      { t: t('lock'), icon: 'lock', fn: () => { call('vaultLock'); onVaultLock(); } },
+      { t: t('changePin'), icon: 'key', fn: () => pinPad(t('vaultSetup'), (p1) => pinPad(t('vaultRepeat'), (p2, pg2) => { if (p1 !== p2) { pg2.err(t('pinMismatch')); return; } try { call('vaultSetPin', { pin: p1 }); } catch (e) { toast(errMsg(e)); return; } popPage(); popPage(); toast(t('savedOk')); })) },
     ]);
   };
 }
 async function toVault(ps) {
   let has = false; try { has = call('vaultHasPin'); } catch (e) { }
   if (!has) { toast(t('setPinFirst')); openVault(); return; }
+  if (!await confirmBox(t('toVault') + ': ' + (ps.length === 1 ? '«' + base(ps[0]) + '»' : plural(ps.length)), t('vaultWarn'), t('toVault'))) return;
   try { const n = await runTask(t('working'), 'vaultAdd', { ps }); toast(t('vaultAdded', { n })); } catch (e) { toast(errMsg(e)); }
   reloadPanes();
 }
@@ -1021,7 +1048,7 @@ function openWifi() {
     let st = { url: null, ip: null }; try { st = call('wifiState'); } catch (e) { }
     box.innerHTML = `<div class="big2">${ic('wifi')}</div>
       ${st.url ? `<div style="color:#2FC46B;font-weight:600">● ${t('wifiOn')}</div><div class="url">${esc(st.url)}</div>` : !st.ip ? `<div style="color:var(--red);font-weight:600;margin-bottom:14px">${t('noWifi')}</div>` : ''}
-      <p>${t('wifiText')}</p><div style="height:26px"></div>
+      <p>${t('wifiText')}</p><p style="margin-top:10px">${t('wifiWarn')}</p><div style="height:26px"></div>
       <button class="btn ${st.url ? 'red' : ''}" data-a="${st.url ? 'stop' : 'start'}">${t(st.url ? 'stop' : 'start')}</button>
       ${st.url ? `<div style="height:10px"></div><button class="btn gray" data-a="copy">${ic('link')}${t('copyPath')}</button>` : ''}`;
     box.dataset.url = st.url || '';
@@ -1050,16 +1077,18 @@ function renderClean() {
   }
   const groups = [['junk', 'junk', '#FFB020', 'doc'], ['empty', 'emptyDirs', '#8E9AAB', 'folder'], ['apk', 'apkOld', '#2FC46B', 'apk'], ['large', 'large', '#FF5A5F', 'video'], ['dupes', 'dupes', '#A35BFF', 'copy']];
   const flat = k => k === 'dupes' ? cleanRes.dupes.flat() : cleanRes[k];
-  const selSize = () => { let s = 0; for (const [k] of groups) for (const it of flat(k)) if (cleanSel.has(it.p)) s += it.s || 0; if (cleanSel.has('#trash')) s += cleanRes.trash; return s; };
+  // «Выбрать все» у дубликатов всегда оставляет по одному файлу в группе.
+  const pick = k => k === 'dupes' ? cleanRes.dupes.flatMap(g => g.slice(1)) : cleanRes[k];
+  const selSize = () => { const m = new Map(); for (const [k] of groups) for (const it of flat(k)) if (cleanSel.has(it.p)) m.set(it.p, it.s || 0); return [...m.values()].reduce((a, b) => a + b, 0) + (cleanSel.has('#trash') ? cleanRes.trash : 0); };
   const gsize = k => flat(k).reduce((a, b) => a + (b.s || 0), 0);
   const total = selSize();
   el.innerHTML = `<div class="hdr"><button class="ib" onclick="setTab('tools')">${ic('back')}</button><h2>${t('clean')}</h2></div>
     <div class="ring"><svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="80" style="stroke:var(--chip)"/><circle cx="95" cy="95" r="80" style="stroke:#2FC46B;stroke-dasharray:503;stroke-dashoffset:${total ? 120 : 503}"/></svg><div class="c"><b>${total ? fmtSize(total) : '✓'}</b><small>${total ? t('canFree') : t('nothing')}</small></div></div>
     <div class="card">${groups.map(([k, l, c, i]) => {
-      const list = flat(k); const n = list.filter(x => cleanSel.has(x.p)).length;
+      const list = flat(k), n = list.filter(x => cleanSel.has(x.p)).length, all = pick(k).length;
       return `<div class="cgrp ${cleanOpen.has(k) ? 'open' : ''}" data-g="${k}"><button class="opt" data-a="tog"><div class="oi" style="background:${c}">${ic(i)}</div><div class="meta">${t(l)}<small>${k === 'dupes' ? t('dupesHint') : k === 'large' ? t('largeHint') : plural(list.length)}</small></div><span class="val">${fmtSize(gsize(k))}</span>
-        <div class="it ${n && n === list.length ? 'sel' : ''}" style="padding:0;min-height:0" data-a="all"><div class="chk" style="${n && n < list.length ? 'border-color:var(--acc)' : ''}"></div></div></button>
-        <div class="items">${k === 'dupes' ? cleanRes.dupes.map(g => `<div class="dupe">${g.map(it => citem(it)).join('')}</div>`).join('') : list.slice(0, 300).map(citem).join('')}</div></div>`;
+        <div class="it ${n && n >= all ? 'sel' : ''}" style="padding:0;min-height:0" data-a="all"><div class="chk" style="${n && n < all ? 'border-color:var(--acc)' : ''}"></div></div></button>
+        <div class="items">${k === 'dupes' ? cleanRes.dupes.map(g => `<div class="dupe">${g.map(it => citem(it)).join('')}</div>`).join('') : list.slice(0, 300).map(citem).join('') + (list.length > 300 ? `<div class="sub" style="padding:10px 18px">${t('moreHidden', { n: list.length - 300, s: list.slice(300).filter(x => cleanSel.has(x.p)).length })}</div>` : '')}</div></div>`;
     }).join('')}
       <div class="cgrp"><button class="opt" data-a="trash"><div class="oi" style="background:#FF5A5F">${ic('trash')}</div><div class="meta">${t('trashBin')}</div><span class="val">${fmtSize(cleanRes.trash)}</span><div class="it ${cleanSel.has('#trash') ? 'sel' : ''}" style="padding:0;min-height:0"><div class="chk"></div></div></button></div>
     </div>
@@ -1071,7 +1100,7 @@ function renderClean() {
     if (item) { const p = item.dataset.p; cleanSel.has(p) ? cleanSel.delete(p) : cleanSel.add(p); return keep(renderClean); }
     if (!g) return;
     const k = g.dataset.g;
-    if (a === 'all') { const list = flat(k), allOn = list.every(x => cleanSel.has(x.p)); list.forEach(x => allOn ? cleanSel.delete(x.p) : cleanSel.add(x.p)); return keep(renderClean); }
+    if (a === 'all') { const list = pick(k), allOn = list.every(x => cleanSel.has(x.p)); flat(k).forEach(x => cleanSel.delete(x.p)); if (!allOn) list.forEach(x => cleanSel.add(x.p)); return keep(renderClean); }
     if (a === 'tog') { cleanOpen.has(k) ? cleanOpen.delete(k) : cleanOpen.add(k); return keep(renderClean); }
   };
   $('#rescan').onclick = () => { cleanRes = null; el.dataset.auto = ''; renderClean(); };
@@ -1084,26 +1113,22 @@ async function startScan() {
   try {
     const r = await task('clean', {}, (pct, lbl) => { const a = $('#rarc'); if (a) a.style.strokeDashoffset = 503 - 503 * pct / 100; const p = $('#rpct'); if (p) p.textContent = pct + '%'; const l = $('#rlbl'); if (l) l.textContent = t('scanning'); });
     cleanRes = r; cleanSel = new Set();
-    ['junk', 'empty'].forEach(k => r[k].forEach(x => cleanSel.add(x.p)));
+    ['junk', 'empty'].forEach(k => r[k].forEach(x => x.x !== 'ask' && cleanSel.add(x.p)));
     r.dupes.forEach(g => g.slice(1).forEach(x => cleanSel.add(x.p)));
-    if (r.trash > 0) cleanSel.add('#trash');
   } catch (e) { toast(errMsg(e)); }
   if (S.tab === 'clean') renderClean();
 }
 async function doClean() {
-  if (!await confirmBox(t('clean') + '?', t('cleanConfirm'), t('clean'), true)) return;
-  const before = $('#cleanb').textContent;
-  const perm = [], soft = [];
-  for (const k of ['junk', 'empty']) cleanRes[k].forEach(x => cleanSel.has(x.p) && perm.push(x.p));
-  [...cleanRes.apk, ...cleanRes.large, ...cleanRes.dupes.flat()].forEach(x => cleanSel.has(x.p) && !soft.includes(x.p) && soft.push(x.p));
-  let freed = 0;
-  for (const k of ['junk', 'empty', 'apk', 'large']) cleanRes[k].forEach(x => cleanSel.has(x.p) && (freed += x.s || 0));
-  cleanRes.dupes.flat().forEach(x => cleanSel.has(x.p) && (freed += x.s || 0));
+  const items = new Map();
+  for (const x of [...cleanRes.junk, ...cleanRes.empty, ...cleanRes.apk, ...cleanRes.large, ...cleanRes.dupes.flat()]) if (cleanSel.has(x.p)) items.set(x.p, x.s || 0);
+  const bin = cleanSel.has('#trash');
+  if (!await confirmBox(t('clean') + '?', [items.size && t('cleanConfirm'), bin && t('cleanTrash')].filter(Boolean).join('\n\n'), t('clean'), true)) return;
+  let freed = 0, moved = 0;
   try {
-    if (perm.length) await runTask(t('deleting'), 'delete', { ps: perm });
-    if (soft.length) await runTask(t('deleting'), 'trash', { ps: soft });
-    if (cleanSel.has('#trash')) { freed += cleanRes.trash; call('trashEmpty'); }
-    toast(t('cleaned', { s: fmtSize(freed) }));
+    // Сначала стираем старую корзину и только потом кладём в неё новое, иначе пропало бы и оно.
+    if (bin) { const old = call('trashList'); call('trashRemove', { ids: old.map(x => x.id) }); freed = old.reduce((a, x) => a + (x.s || 0), 0); }
+    if (items.size) { await runTask(t('deleting'), 'trash', { ps: [...items.keys()] }); moved = [...items.values()].reduce((a, b) => a + b, 0); }
+    toast([bin && t('cleaned', { s: fmtSize(freed) }), items.size && t('toBin', { s: fmtSize(moved) })].filter(Boolean).join('. '));
   } catch (e) { toast(errMsg(e)); }
   cleanRes = null; $('#tab-clean').dataset.auto = ''; statsCache = null; renderClean();
 }
